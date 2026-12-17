@@ -13,6 +13,8 @@ import { weeklyDates } from "@/lib/series";
 import { randomCode } from "@/lib/codes";
 import { parseExerciseForm } from "@/lib/exercise-input";
 import { parsePlayerCsv } from "@/lib/csv-import";
+import { teamPlan } from "@/lib/entitlements";
+import { PLANS, canAddTemplate, proRequiredMessage, type Feature } from "@/lib/plans";
 import type { AttendanceStatus, Focus, PlanTemplate, PlayerRole, SavedPlanItem } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false, error: string };
@@ -346,11 +348,19 @@ export interface TemplatePayload {
 /** Extra 2: aktuellen Plan als Vorlage für das eigene Team speichern */
 export async function createTemplateAction(
   payload: TemplatePayload,
-): Promise<{ ok: true; template: PlanTemplate } | { ok: false; error: string }> {
+): Promise<{ ok: true; template: PlanTemplate } | { ok: false; error: string; proRequired?: Feature }> {
   try {
     const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Vorlagen speichern.");
+    const plan = await teamPlan(repo, viewer.teamId);
+    if (!canAddTemplate(plan, (await repo.listTemplates(viewer.teamId)).length)) {
+      return {
+        ok: false,
+        error: `Mit Gratis kannst du ${PLANS[plan].maxTemplates} Vorlagen speichern. ${proRequiredMessage("unlimitedTemplates")}`,
+        proRequired: "unlimitedTemplates",
+      };
+    }
     const name = String(payload.name ?? "").trim().slice(0, 60);
     if (!name) throw new Error("Bitte einen Namen für die Vorlage eingeben.");
     if (!FOCUS_OPTIONS.includes(payload.focus)) throw new Error("Unbekannter Fokus.");

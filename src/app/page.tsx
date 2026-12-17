@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getRepository, isSandbox } from "@/lib/data";
 import { EXERCISES } from "../../data/exercises";
+import { PLANS } from "@/lib/plans";
 import { CoachMock, PlanMock, PlayerMock, SettingsMock } from "@/components/landing";
 
 export default function Home() {
@@ -53,12 +54,21 @@ export default function Home() {
       />
 
       {/* Preise */}
-      <section className="card mx-auto max-w-3xl space-y-3 p-6 text-center sm:p-10" aria-labelledby="preise">
-        <span className="chip border-amber-200 bg-amber-50 text-amber-800">Bald verfügbar</span>
+      <section className="mx-auto max-w-3xl space-y-5 text-center" aria-labelledby="preise">
         <h2 id="preise" className="text-2xl font-bold tracking-tight">Preise</h2>
-        <p className="mx-auto max-w-xl text-slate-600">
-          Wir sind noch in der Testphase. Bis die Preise feststehen, können Teams Eistraining ohne Kosten ausprobieren.
-        </p>
+        <div className="grid gap-4 text-left sm:grid-cols-2">
+          <div className="card space-y-2 p-6">
+            <p className="text-lg font-bold">{PLANS.free.label}</p>
+            <p className="text-slate-600">Ein Team, An- und Abmeldungen, Trainingspläne per Klick, {PLANS.free.maxTemplates} Vorlagen.</p>
+            <p className="font-semibold">Kostenlos</p>
+          </div>
+          <div className="card space-y-2 border-ice-200 bg-ice-50 p-6">
+            <p className="text-lg font-bold text-ice-700">{PLANS.pro.label}</p>
+            <p className="text-slate-700">Alles aus Gratis plus KI-Vorschlag, Statistik, unbegrenzte Vorlagen und mehrere Teams.</p>
+            <p className="font-semibold">{PLANS.pro.priceChfPerMonth === null ? "Preis folgt" : `CHF ${PLANS.pro.priceChfPerMonth} / Monat`}</p>
+          </div>
+        </div>
+        <Link href="/preise" className="inline-block font-medium text-ice-700 underline">Alle Unterschiede ansehen</Link>
       </section>
 
       {/* Schluss */}

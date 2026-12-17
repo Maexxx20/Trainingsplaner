@@ -7,6 +7,9 @@ import { ROLE_LABELS } from "@/lib/labels";
 import { addDays, toZoned } from "@/lib/time";
 import { NotSignedIn } from "@/components/not-signed-in";
 import { EmptyState } from "@/components/empty-state";
+import { ProHint } from "@/components/pro-hint";
+import { teamPlan } from "@/lib/entitlements";
+import { hasFeature } from "@/lib/plans";
 
 export const metadata = { title: "Statistik – Eistraining" };
 
@@ -27,6 +30,7 @@ async function Stats({ searchParams }: { searchParams: Promise<Record<string, st
   const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return <NotSignedIn need="coach" />;
+  if (!hasFeature(await teamPlan(repo, viewer.teamId), "statistics")) return <StatsTeaser />;
 
   const team = await repo.getTeam(viewer.teamId);
   const tz = team?.timezone ?? "Europe/Zurich";
@@ -120,6 +124,37 @@ function Kpi({ value, label }: { value: string; label: string }) {
     <div className="card px-3 py-3 text-center">
       <p className="text-xl font-bold text-ice-700 sm:text-2xl">{value}</p>
       <p className="text-xs text-slate-600">{label}</p>
+    </div>
+  );
+}
+
+/** Gratis: Vorschau statt Statistik, ohne zu drängen */
+function StatsTeaser() {
+  const sample = [
+    ["Spieler A", 92],
+    ["Spieler B", 78],
+    ["Spieler C", 64],
+    ["Spieler D", 41],
+  ] as const;
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Statistik</h1>
+        <p className="mt-1 text-slate-600">Wer kommt wie oft? Trainingsbeteiligung pro Spieler über 4, 8 oder 12 Wochen.</p>
+      </div>
+      <ProHint feature="statistics" />
+      <div className="card space-y-3 p-5" aria-hidden>
+        <p className="text-sm font-medium text-slate-600">Beispiel</p>
+        {sample.map(([name, pct]) => (
+          <div key={name} className="flex items-center gap-3 text-sm">
+            <span className="w-24 shrink-0 text-slate-700">{name}</span>
+            <span className="h-2.5 flex-1 rounded-full bg-slate-100">
+              <span className="block h-2.5 rounded-full bg-ice-500/60" style={{ width: `${pct}%` }} />
+            </span>
+            <span className="w-10 text-right tabular-nums text-slate-600">{pct}%</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,8 @@
 import { requestSiteUrl } from "@/lib/site-url";
 import { Suspense } from "react";
+import Link from "next/link";
+import { teamPlan } from "@/lib/entitlements";
+import { PLANS } from "@/lib/plans";
 import { connection } from "next/server";
 import { getRepository } from "@/lib/data";
 import { NotSignedIn } from "@/components/not-signed-in";
@@ -32,6 +35,7 @@ async function Team({ searchParams }: { searchParams: PageProps<"/trainer/team">
   ]);
   if (!team) return <NotSignedIn need="coach" />;
   const origin = await requestSiteUrl();
+  const tier = await teamPlan(repo, viewer.teamId);
   const skaters = players.filter((p) => p.role === "skater").length;
 
   return (
@@ -44,6 +48,9 @@ async function Team({ searchParams }: { searchParams: PageProps<"/trainer/team">
       <div>
         <p className="text-sm font-medium text-ice-700">{team.clubName || "Team"}</p>
         <h1 className="text-2xl font-bold tracking-tight">{team.name}</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Stufe: <strong>{PLANS[tier].label}</strong> · <Link href="/preise" className="underline">Gratis und Pro vergleichen</Link>
+        </p>
         <p className="mt-1 text-slate-600">
           {skaters} Feldspieler, {players.length - skaters} {players.length - skaters === 1 ? "Goalie" : "Goalies"} im Kader
         </p>

@@ -17,6 +17,7 @@ import type {
 } from "../types";
 import type { ExerciseInput } from "../exercise-input";
 import type { ImportPlayer } from "../csv-import";
+import type { Subscription } from "../plans";
 
 export interface NewTraining {
   date: string;
@@ -87,6 +88,9 @@ export interface Repository {
   createExercise(teamId: string, input: ExerciseInput): Promise<Exercise>;
   /** Löscht eine eigene Übung; schlägt fehl, wenn sie in einem gespeicherten Plan steckt */
   deleteExercise(exerciseId: string): Promise<void>;
+
+  // Abo (Phase 5): Stand des Team-Besitzers, null = kein Eintrag (Standardstufe)
+  getTeamSubscription(teamId: string): Promise<Subscription | null>;
 
   // Kalender-Abo und geteilte Pläne (Phase 4)
   /** Öffentlich: Termine zum geheimen Kalender-Link (ohne Login) */

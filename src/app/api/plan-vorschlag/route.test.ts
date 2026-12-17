@@ -7,12 +7,14 @@ vi.mock("server-only", () => ({}));
 
 const viewer = { current: { kind: "coach", teamId: "t1" } as { kind: string; teamId: string } | null };
 const sandbox = vi.hoisted(() => ({ current: false }));
+const subscription = vi.hoisted(() => ({ current: { plan: "pro", status: "active", currentPeriodEnd: null } as unknown }));
 vi.mock("@/lib/data", () => ({
   isSandbox: () => sandbox.current,
   getRepository: async () => ({
     getViewer: async () => viewer.current,
     getTraining: async (id: string) => (id === "tr1" ? { id: "tr1", teamId: "t1" } : id === "fremd" ? { id, teamId: "t2" } : null),
     listExercises: async () => EXERCISES,
+    getTeamSubscription: async () => subscription.current,
   }),
 }));
 
@@ -99,6 +101,19 @@ describe("POST /api/plan-vorschlag", () => {
       expect(create).not.toHaveBeenCalled();
     } finally {
       sandbox.current = false;
+    }
+  });
+  it("Gratis-Teams bekommen einen freundlichen Pro-Hinweis statt KI (keine Kosten)", async () => {
+    subscription.current = null;
+    try {
+      vi.stubEnv("ANTHROPIC_API_KEY", "test-key-nicht-echt");
+      const { status, data } = await post(body);
+      expect(status).toBe(403);
+      expect(data.proRequired).toBe("aiSuggestion");
+      expect(data.error).toMatch(/Teil von Pro/);
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      subscription.current = { plan: "pro", status: "active", currentPeriodEnd: null };
     }
   });
 });

@@ -1,5 +1,7 @@
 import { getRepository, isSandbox } from "@/lib/data";
 import { aiAvailable, getClaudeGenerator } from "@/lib/ai";
+import { teamPlan } from "@/lib/entitlements";
+import { hasFeature, proRequiredMessage } from "@/lib/plans";
 import { fallback, MAX_NOTE_LENGTH } from "@/lib/generator/claude";
 import { randomSeed } from "@/lib/generator";
 import { FOCUS_OPTIONS } from "@/lib/labels";
@@ -14,6 +16,8 @@ export interface PlanSuggestionResponse {
   generator?: string;
   summary?: string;
   fallbackReason?: string;
+  /** Gesetzt, wenn die Funktion zu Pro gehört (Oberfläche zeigt dann einen Hinweis) */
+  proRequired?: string;
 }
 
 function json(body: PlanSuggestionResponse, status = 200) {
@@ -48,6 +52,9 @@ export async function POST(request: Request) {
   if (viewer?.kind !== "coach") return json({ ok: false, error: "Nur Trainer können Pläne erstellen." }, 403);
   const training = await repo.getTraining(trainingId);
   if (!training || training.teamId !== viewer.teamId) return json({ ok: false, error: "Training nicht gefunden." }, 404);
+  if (!hasFeature(await teamPlan(repo, viewer.teamId), "aiSuggestion")) {
+    return json({ ok: false, error: proRequiredMessage("aiSuggestion"), proRequired: "aiSuggestion" }, 403);
+  }
 
   const input = { fieldPlayers, goalies, iceTimeMinutes, focus, note, exercises: await repo.listExercises(), seed: randomSeed() };
   const generator = getClaudeGenerator();

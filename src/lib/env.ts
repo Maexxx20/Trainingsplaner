@@ -55,6 +55,14 @@ export const ENV_VARS: EnvVarInfo[] = [
     public: true,
   },
   {
+    name: "DEFAULT_PLAN",
+    purpose: "Optional: Stufe für Teams ohne Abo. \"pro\" schaltet während der Testphase alle Funktionen für alle frei. Standard: free.",
+    where: "Selbst setzen: free oder pro",
+    required: () => false,
+    validate: (v) => (v === "free" || v === "pro" ? null : 'Erlaubt sind "free" oder "pro".'),
+    public: false,
+  },
+  {
     name: "ANTHROPIC_API_KEY",
     purpose: "Optional: KI-Vorschlag für Trainingspläne (Pro). Ohne Key ist die Funktion ausgeblendet.",
     where: "Claude Console → Settings → API Keys (console.anthropic.com)",

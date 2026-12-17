@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
 import type { ExerciseInput } from "../exercise-input";
 import type { ImportPlayer } from "../csv-import";
+import type { Subscription } from "../plans";
 import { createMockDb, MOCK_COACH_USER, type MockDb, type MockPlayer } from "./mock-seed";
 import type { AttendanceStatus, CalendarFeed, Exercise, SharedPlan, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
 import { addDays, isRegistrationOpen, toZoned } from "../time";
@@ -265,6 +266,14 @@ export class MockRepository implements Repository {
       if (p.email) d.contacts[id] = p.email;
     }
     return players.length;
+  }
+
+  async getTeamSubscription(teamId: string): Promise<Subscription | null> {
+    const d = this.db();
+    const viewer = await this.getViewer();
+    if (viewer?.teamId !== teamId) return null;
+    const owner = d.coaches.find((c) => c.teamId === teamId && c.isOwner);
+    return owner && d.subscriptions[owner.userId] ? clone(d.subscriptions[owner.userId]) : null;
   }
 
   // ------------------------------------------------------------------ Kalender und geteilte Pläne

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getRepository, isSandbox } from "@/lib/data";
 import { requestSiteUrl } from "@/lib/site-url";
+import { teamPlan } from "@/lib/entitlements";
+import { PLANS, hasFeature } from "@/lib/plans";
 import { summarizeAttendance } from "@/lib/attendance";
 import { formatDateShort, isRegistrationOpen } from "@/lib/time";
 import { NotSignedIn } from "@/components/not-signed-in";
@@ -39,6 +41,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
     repo.listTemplates(viewer.teamId),
   ]);
   const s = summarizeAttendance(training, players, attendance);
+  const tier = await teamPlan(repo, viewer.teamId);
 
   return (
     <div className="space-y-4">
@@ -57,6 +60,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         aiEnabled={aiAvailable() && !isSandbox(repo)}
         shareUrl={savedPlan?.shareToken ? `${await requestSiteUrl()}/plan/${savedPlan.shareToken}` : null}
         templates={templates}
+        proFeatures={{ aiSuggestion: hasFeature(tier, "aiSuggestion"), templateLimit: PLANS[tier].maxTemplates }}
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import type { Subscription } from "../plans";
 import { EXERCISES } from "../../../data/exercises";
 import { addDays, toZoned } from "../time";
 import type { Attendance, Coach, CurrentUser, Exercise, Player, PlanTemplate, SavedPlan, Team, Training } from "../types";
@@ -20,6 +21,8 @@ export interface MockDb {
   templates: PlanTemplate[];
   /** E-Mail-Adressen aus dem CSV-Import, nur für Trainer (playerId → E-Mail) */
   contacts: Record<string, string>;
+  /** Abos pro Konto (userId → Abo) */
+  subscriptions: Record<string, Subscription>;
   nextId: number;
 }
 
@@ -227,6 +230,8 @@ export function createMockDb(now: Date = new Date()): MockDb {
     plans: [],
     templates: [],
     contacts: {},
+    // Das Beispielteam zeigt alle Funktionen (Pro); neu erstellte Teams sind Gratis
+    subscriptions: { [MOCK_COACH_USER]: { plan: "pro", status: "active", currentPeriodEnd: null } },
     nextId: 100,
   };
 }

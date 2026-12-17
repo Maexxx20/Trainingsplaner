@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
 import type { ExerciseInput } from "../exercise-input";
 import type { ImportPlayer } from "../csv-import";
+import type { Subscription } from "../plans";
 import type {
   Attendance,
   AttendanceStatus,
@@ -259,6 +260,19 @@ export class SupabaseRepository implements Repository {
     const contacts = players.flatMap((p, i) => (p.email && inserted[i] ? [{ player_id: inserted[i].id, email: p.email }] : []));
     if (contacts.length) check(await sb.from("player_contacts").insert(contacts));
     return inserted.length;
+  }
+
+  async getTeamSubscription(teamId: string): Promise<Subscription | null> {
+    const sb = await this.client();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const r = check(await sb.rpc("team_subscription", { p_team: teamId })) as any;
+    if (!r) return null;
+    return {
+      plan: r.plan === "pro" ? "pro" : "free",
+      status: r.status,
+      currentPeriodEnd: r.current_period_end ?? null,
+      cancelAtPeriodEnd: !!r.cancel_at_period_end,
+    };
   }
 
   async getCalendarFeed(token: string): Promise<CalendarFeed | null> {

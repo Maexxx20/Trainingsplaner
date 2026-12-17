@@ -1,6 +1,8 @@
 "use client";
 
 import { SharePlan } from "./share-plan";
+import { ProBadge, ProHint } from "./pro-hint";
+import type { Feature } from "@/lib/plans";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { storeOfflinePlan } from "@/lib/offline-plan";
@@ -30,6 +32,8 @@ interface Props {
   savedPlan: SavedPlan | null;
   /** Bereits geteilter Link zum Plan */
   shareUrl?: string | null;
+  /** Was die Abo-Stufe des Teams erlaubt (Phase 5) */
+  proFeatures?: { aiSuggestion: boolean; templateLimit: number | null };
   /** Ist die KI-Variante eingerichtet (ANTHROPIC_API_KEY auf dem Server gesetzt)? */
   aiEnabled?: boolean;
   /** Vorlagen des Teams (Extra 2) */
@@ -65,7 +69,7 @@ function clock(start: string, plusMinutes: number): string {
   return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
-export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false, templates: initialTemplates = [], shareUrl = null }: Props) {
+export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false, templates: initialTemplates = [], shareUrl = null, proFeatures = { aiSuggestion: true, templateLimit: null } }: Props) {
   const [fieldPlayers, setFieldPlayers] = useState(savedPlan?.fieldPlayers ?? counts.skaters);
   const [goalies, setGoalies] = useState(savedPlan?.goalies ?? counts.goalies);
   const [iceTime, setIceTime] = useState(savedPlan?.iceTimeMinutes ?? training.iceTimeMinutes);
@@ -75,6 +79,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saved" | "dirty">(savedPlan ? "saved" : "idle");
+  const [proHint, setProHint] = useState<Feature | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [benchView, setBenchView] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -144,7 +149,12 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
         warnings?: string[];
         generator?: string;
         summary?: string;
+        proRequired?: string;
       };
+      if (data.proRequired) {
+        setProHint("aiSuggestion");
+        return;
+      }
       if (!data.ok || !data.items) {
         setError(data.error ?? "Der Vorschlag konnte nicht erstellt werden.");
         return;
@@ -211,6 +221,9 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
         setTemplateId(r.template.id);
         setTemplateName(null);
         setTemplateMsg(`Als Vorlage „${r.template.name}“ gespeichert.`);
+      } else if (r.proRequired) {
+        setTemplateName(null);
+        setProHint(r.proRequired);
       } else setTemplateMsg(r.error);
     });
   };
@@ -315,7 +328,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
             </button>
           </p>
         )}
-        {aiEnabled && (
+        {aiEnabled && proFeatures.aiSuggestion && (
           <div>
             <label className="label" htmlFor="ai-note">Notiz für den KI-Vorschlag (optional)</label>
             <textarea
@@ -333,11 +346,19 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
             {plan ? "↻ Neu generieren" : "Plan erstellen"}
           </button>
           {aiEnabled && (
-            <button type="button" className="btn-secondary" onClick={suggest} disabled={thinking} aria-busy={thinking}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={proFeatures.aiSuggestion ? suggest : () => setProHint("aiSuggestion")}
+              disabled={thinking}
+              aria-busy={thinking}
+            >
               {thinking ? "KI denkt nach …" : "✨ KI-Vorschlag"}
+              {!proFeatures.aiSuggestion && <ProBadge />}
             </button>
           )}
         </div>
+        {proHint === "aiSuggestion" && <ProHint feature="aiSuggestion" onClose={() => setProHint(null)} />}
         {templates.length > 0 && (
           <div className="border-t border-slate-100 pt-3">
             <label className="label" htmlFor="template">Oder eine Vorlage verwenden</label>
@@ -409,8 +430,19 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
           {!benchView && (
             <div className="no-print">
               {templateName === null ? (
-                <button type="button" className="text-sm font-medium text-ice-700 hover:underline" onClick={() => (setTemplateName(""), setTemplateMsg(null))}>
-                  + Als Vorlage speichern
+                <button
+                  type="button"
+                  className="text-sm font-medium text-ice-700 hover:underline"
+                  onClick={() => {
+                    setTemplateMsg(null);
+                    if (proFeatures.templateLimit !== null && templates.length >= proFeatures.templateLimit) setProHint("unlimitedTemplates");
+                    else setTemplateName("");
+                  }}
+                >
+                  + Als Vorlage speichern{" "}
+                  {proFeatures.templateLimit !== null && (
+                    <span className=" font-normal text-slate-600">({templates.length} von {proFeatures.templateLimit})</span>
+                  )}
                 </button>
               ) : (
                 <form
@@ -441,6 +473,15 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
                 </form>
               )}
               {templateMsg && <p className="mt-1 text-sm text-slate-600" role="status">{templateMsg}</p>}
+              {proHint === "unlimitedTemplates" && (
+                <div className="mt-2">
+                  <ProHint
+                    feature="unlimitedTemplates"
+                    extra={`Mit Gratis sind es ${proFeatures.templateLimit}. Du kannst eine bestehende Vorlage löschen.`}
+                    onClose={() => setProHint(null)}
+                  />
+                </div>
+              )}
             </div>
           )}
           {saveState === "saved" && !benchView && <SharePlan trainingId={training.id} initialUrl={shareUrl} />}

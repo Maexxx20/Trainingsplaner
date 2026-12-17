@@ -230,3 +230,15 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Teilbarer Plan:** Trainer klickt «Link zum Plan teilen» → `/plan/<token>` zeigt den gespeicherten Plan ohne Login, nur lesen, ohne Spielernamen, druckbar. Spätere Änderungen sind sofort sichtbar. «Freigabe aufheben» macht den Link ungültig. Die Seite ist `noindex`.
 - Ungültige Links zeigen «Seite nicht gefunden». Weil die Seite gestreamt wird, ist der HTTP-Status dabei 200 statt 404 (Next.js-Verhalten mit Suspense); Suchmaschinen sind per `noindex` ausgeschlossen.
 - **Grenze im Demo-Modus:** Kalender-Abo und geteilte Pläne lesen ohne Cookie den globalen Datenbestand, nicht die persönliche Demo-Sandbox. In der Demo funktioniert der geteilte Link darum nur im selben Browser.
+
+## Phase 5 – Abo-Modell vorbereiten (ohne Zahlungen)
+
+- **Grenzen an einer Stelle:** `src/lib/plans.ts` (`PLANS`). Gratis: 1 Team, regelbasierter Generator, 3 Vorlagen, keine KI, keine Statistik. Pro: bis 5 Teams, unbegrenzte Vorlagen, KI-Vorschlag, Statistik. Preis Pro: «Preis folgt» (`priceChfPerMonth: null`).
+- **Alles Übrige bleibt gratis:** An-/Abmeldungen, Pläne, Übungsbibliothek, eigene Übungen, Kalender-Abo, CSV-Import, geteilte Pläne. Kernnutzen soll ohne Zahlung funktionieren, damit Teams umsteigen.
+- **Abo gehört dem Konto, das Team erbt:** Tabelle `subscriptions` (eine Zeile pro Konto, Felder für Stripe vorbereitet). Die Stufe eines Teams ist die seines Besitzers, damit Assistenztrainer und Spieler mitprofitieren. Konten können ihr Abo nur lesen, nicht schreiben (nur Webhook/Service-Schlüssel).
+- **Kein Abo-Eintrag = Standardstufe** `DEFAULT_PLAN` (Standard `free`). Während der Testphase kann Mäx `DEFAULT_PLAN=pro` setzen. Zahlungsverzug (`past_due`): Pro bleibt bis Periodenende.
+- **Durchsetzung serverseitig** in Server Actions und API-Routen (KI-Route: 403 mit `proRequired`; Vorlagen: Zählung vor dem Speichern; Statistik: Seite zeigt Vorschau). Nicht per RLS, weil die Grenzen sonst doppelt (SQL und TS) gepflegt werden müssten. Für ein Hobby-Werkzeug ohne Missbrauchsanreiz reicht das.
+- **Hinweise ohne zu nerven:** Pro-Funktionen bleiben sichtbar (mit kleinem «Pro»-Abzeichen), der Hinweis erscheint erst beim Klick, in ruhigem Blau statt Warnfarbe, schliessbar, mit Link zu `/preise` und dem Satz «Alles andere bleibt gratis». Keine Pop-ups, keine Wiederholungen. Der KI-Knopf erscheint nur, wenn ein API-Schlüssel eingerichtet ist.
+- **Beispielteam und Demo sind Pro**, damit Interessierte alles sehen. Neu erstellte Teams sind Gratis.
+- **Stripe nicht eingebaut**, nur Anschlussstelle `src/lib/billing.ts` (Interface `BillingProvider`) und Webhook-Route `/api/billing/webhook` (501). Ablauf in NEXT_STEPS.md.
+- **Mehrere Teams:** Grenze vorbereitet, Team-Wechsler noch nicht gebaut (heute kann ein Konto nur einem Team angehören).
