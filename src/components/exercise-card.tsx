@@ -2,6 +2,8 @@ import { DeleteExerciseButton } from "./delete-exercise";
 import type { Exercise } from "@/lib/types";
 import { AREA_LABELS, CATEGORY_LABELS, FOCUS_LABELS } from "@/lib/labels";
 import { IntensityDots } from "./intensity-dots";
+import { DiagramLegend, RinkDiagram } from "./rink-diagram";
+import { DIAGRAMS } from "../../data/diagrams";
 
 export function ExerciseMeta({ exercise }: { exercise: Exercise }) {
   const players =
@@ -43,6 +45,15 @@ export function ExerciseCard({ exercise, canDelete = false }: { exercise: Exerci
         </span>
       </div>
       <p className="text-sm leading-relaxed text-slate-700">{exercise.description}</p>
+      {DIAGRAMS[exercise.id] && (
+        <details className="group text-sm">
+          <summary className="cursor-pointer font-medium text-ice-700 hover:underline">Skizze anzeigen</summary>
+          <figure className="mt-2 space-y-1">
+            <RinkDiagram diagram={DIAGRAMS[exercise.id]} title={exercise.name} className="rounded-lg border border-slate-200 bg-slate-50" />
+            <DiagramLegend />
+          </figure>
+        </details>
+      )}
       <div className="mt-auto space-y-2">
         <FocusChips exercise={exercise} />
         <ExerciseMeta exercise={exercise} />

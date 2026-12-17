@@ -74,3 +74,13 @@ test("Tastatur: Fokus ist sichtbar und Sprunglink führt zum Inhalt", async ({ p
   });
   expect(outline).toMatch(/^(outline|shadow)$/);
 });
+
+test("Übungsskizzen sind beschriftet und barrierefrei", async ({ page }) => {
+  await page.goto("/uebungen");
+  const summary = page.locator("summary", { hasText: "Skizze anzeigen" }).first();
+  await summary.click();
+  const svg = page.getByRole("img", { name: /^Skizze: / }).first();
+  await expect(svg).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+});

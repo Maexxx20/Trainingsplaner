@@ -271,3 +271,12 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Sprachwahl per Cookie** `sprache`, umschaltbar in der Fusszeile («Français (bêta)» mit Hinweis, dass die meisten Seiten noch Deutsch sind). Keine Sprach-URLs (`/fr/...`), weil das alle Routen ändern würde; für SEO der Landingpage später sinnvoll (NEXT_STEPS).
 - **`lang`-Attribut:** Das `<html>` bleibt `de-CH` (statische Hülle wegen Partial Prerendering); Kopf- und Fusszeile tragen das `lang` der gewählten Sprache, damit Screenreader richtig vorlesen.
 - Die französischen Texte sind ein Entwurf und müssen von einer französischsprachigen Person geprüft werden.
+
+## Extra 3 – Eisfeld-Skizzen
+
+- **26 Übungen mit Skizze** (verlangt waren mindestens 15): die Aufwärm-Klassiker, Pass- und Breakout-Übungen, 2-gegen-1, 3-gegen-2, Schussformen, Powerplay/Boxplay, Skating und zwei Spielformen. Auswahl nach Häufigkeit in Amateur-Trainings und danach, wie oft der Generator die Übung wählt.
+- **Daten statt Bilder:** `data/diagrams.ts` beschreibt Spieler, Gegner, Goalies, Pylonen und Wege in Feld-Koordinaten (200 × 85 Fuss, Angriff immer nach rechts). `src/components/rink-diagram.tsx` zeichnet daraus ein SVG. Vorteile: klein, scharf auf jedem Handy, druckbar, leicht zu ergänzen und später für einen Skizzen-Editor wiederverwendbar.
+- **Zeichensprache wie auf der Taktiktafel:** durchgezogen = Laufweg, gestrichelt = Pass, dick = Schuss, gepunktet = rückwärts. Legende unter jeder Skizze. Blaue Kreise = eigene Spieler, weisse Kreise mit rotem × = Gegner, «G» = Goalie, «T» = Trainer.
+- **Ganzes oder halbes Feld** je nach Übung, damit Zonen-Übungen gross genug sind.
+- Die Skizze ist eingeklappt («Skizze anzeigen»), damit die Übungsliste kurz bleibt. Jede Skizze hat Titel und Kurzbeschreibung für Screenreader.
+- Ein Test prüft, dass jede Skizze zu einer existierenden Übung gehört und alle Punkte auf dem Eis liegen.
