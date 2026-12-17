@@ -12,3 +12,12 @@ Dieses Dokument hält fest, welche Entscheidungen ich ohne Rückfrage getroffen 
 - **Ein Plan pro Training** (`training_plans.training_id unique`). Speichern überschreibt den bisherigen Plan.
 - **Übungen** haben eine Text-ID (Slug, z. B. `wu-kantenarbeit`), damit die Seed-Daten in Code und Datenbank dieselben IDs haben. `team_id = null` heisst globale Übung.
 - Status einer Anmeldung ist nur `yes`/`no`. "Noch nicht gemeldet" = kein Eintrag.
+
+## Phase 2 – Übungssammlung
+
+- **70 Übungen** in `data/exercises.ts` (10 Aufwärmen, 42 Hauptteil, 12 Spielformen, 6 Abschluss/Cooldown), alle Beschreibungen selbst formuliert. `npm run seed:sql` erzeugt daraus `supabase/seed.sql`, damit Code und Datenbank dieselbe Sammlung haben.
+- **Spieleranzahl** meint Feldspieler. `maxPlayers` ist die Zahl, bei der die Übung noch sinnvoll läuft, bei grossen Gruppen mit Rotation oder auf beiden Seiten parallel. Viele Linien- und Stationsübungen haben deshalb `maxPlayers = 30`.
+- **Goalies** heisst "mindestens benötigt". Sind mehr Goalies da, machen sie trotzdem mit (z. B. im Wechsel).
+- Einige Übungen funktionieren "mit oder ohne Goalie" (z. B. Weave, Small-Area-Game auf kleine Tore). Diese sind mit `goalies = 0` erfasst, damit sie auch ohne Goalie verfügbar sind.
+- Der Fokus "Gemischt" ist kein Tag an einer Übung, sondern eine Einstellung beim Generieren.
+- Die Übersichtsseite filtert im Browser (Fokus, Kategorie, Freitextsuche). Bei 70 Übungen ist das schneller und einfacher als serverseitige Filter.
