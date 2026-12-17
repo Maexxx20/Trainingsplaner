@@ -2,9 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
 import type { ExerciseInput } from "../exercise-input";
+import type { ImportPlayer } from "../csv-import";
 import { createMockDb, MOCK_COACH_USER, type MockDb, type MockPlayer } from "./mock-seed";
-import type { AttendanceStatus, Exercise, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
-import { isRegistrationOpen, toZoned } from "../time";
+import type { AttendanceStatus, CalendarFeed, Exercise, SharedPlan, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
+import { addDays, isRegistrationOpen, toZoned } from "../time";
 import { normalizeCode, randomCode } from "../codes";
 
 export const VIEWER_COOKIE = "demo_viewer";
@@ -26,6 +27,11 @@ export function resetMockDb() {
 }
 
 const clone = <T>(v: T): T => structuredClone(v);
+
+/** 32 Hex-Zeichen, wie in der Datenbank (gen_random_uuid ohne Bindestriche) */
+function secretToken(): string {
+  return crypto.randomUUID().replace(/-/g, "");
+}
 
 function publicPlayer(p: MockPlayer): Player {
   return {
@@ -138,6 +144,7 @@ export class MockRepository implements Repository {
       clubName: input.clubName.trim(),
       timezone: "Europe/Zurich",
       inviteCode: randomCode(6),
+      calendarToken: secretToken(),
     };
     d.teams.push(team);
     d.coachCodes[team.id] = randomCode(12);
@@ -158,8 +165,15 @@ export class MockRepository implements Repository {
     const team = d.teams.find((x) => x.inviteCode === normalizeCode(inviteCode));
     if (!team) throw new Error("Diesen Teamcode gibt es nicht.");
     if (!input.firstName.trim()) throw new Error("Bitte den Vornamen angeben.");
-    const existing = d.players.find((p) => p.teamId === team.id && p.userId === userId);
+    const key = (f: string, l: string) => `${f.trim().toLowerCase()}|${l.trim().toLowerCase()}`;
+    // Importierter Spieler ohne Konto mit gleichem Namen wird übernommen (kein Duplikat)
+    const sameName = d.players.filter(
+      (p) => p.teamId === team.id && !p.userId && p.active && key(p.firstName, p.lastName) === key(input.firstName, input.lastName),
+    );
+    const existing =
+      d.players.find((p) => p.teamId === team.id && p.userId === userId) ?? (sameName.length === 1 ? sameName[0] : undefined);
     if (existing) {
+      existing.userId = userId;
       Object.assign(existing, {
         active: true,
         firstName: input.firstName.trim(),
@@ -240,6 +254,83 @@ export class MockRepository implements Repository {
     if (!p) throw new Error("Spieler nicht gefunden.");
     await this.requireCoach(p.teamId);
     p.active = false;
+  }
+
+  async importPlayers(teamId: string, players: ImportPlayer[]) {
+    await this.requireCoach(teamId);
+    const d = this.db();
+    for (const p of players) {
+      const id = `p-${d.nextId++}`;
+      d.players.push({ id, teamId, userId: null, active: true, firstName: p.firstName, lastName: p.lastName, role: p.role, jerseyNumber: p.jerseyNumber });
+      if (p.email) d.contacts[id] = p.email;
+    }
+    return players.length;
+  }
+
+  // ------------------------------------------------------------------ Kalender und geteilte Pläne
+
+  async getCalendarFeed(token: string): Promise<CalendarFeed | null> {
+    if (token.length < 24) return null;
+    const d = this.db();
+    const team = d.teams.find((t) => t.calendarToken === token);
+    if (!team) return null;
+    const today = toZoned(new Date(), team.timezone).date;
+    const from = addDays(today, -60);
+    const to = addDays(today, 400);
+    return {
+      teamName: team.name,
+      clubName: team.clubName || null,
+      timezone: team.timezone,
+      trainings: d.trainings
+        .filter((t) => t.teamId === team.id && t.date >= from && t.date <= to)
+        .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))
+        .map(({ id, date, startTime, iceTimeMinutes, focus, location }) => ({ id, date, startTime, iceTimeMinutes, focus, location })),
+    };
+  }
+
+  async rotateCalendarToken(teamId: string) {
+    await this.requireCoach(teamId);
+    const team = this.db().teams.find((t) => t.id === teamId);
+    if (!team) throw new Error("Team nicht gefunden.");
+    team.calendarToken = secretToken();
+    return team.calendarToken;
+  }
+
+  async setPlanShare(trainingId: string, enabled: boolean) {
+    const d = this.db();
+    const t = d.trainings.find((x) => x.id === trainingId);
+    if (!t) throw new Error("Training nicht gefunden.");
+    await this.requireCoach(t.teamId);
+    const plan = d.plans.find((p) => p.trainingId === trainingId);
+    if (!enabled) {
+      if (plan) plan.shareToken = null;
+      return null;
+    }
+    if (!plan) throw new Error("Bitte den Plan zuerst speichern.");
+    plan.shareToken ??= secretToken();
+    return plan.shareToken;
+  }
+
+  async getSharedPlan(token: string): Promise<SharedPlan | null> {
+    if (token.length < 24) return null;
+    const d = this.db();
+    const plan = d.plans.find((p) => p.shareToken === token);
+    const training = plan && d.trainings.find((t) => t.id === plan.trainingId);
+    const team = training && d.teams.find((t) => t.id === training.teamId);
+    if (!plan || !training || !team) return null;
+    return {
+      teamName: team.name,
+      clubName: team.clubName || null,
+      timezone: team.timezone,
+      training: { id: training.id, date: training.date, startTime: training.startTime, iceTimeMinutes: training.iceTimeMinutes, focus: training.focus, location: training.location },
+      plan: { iceTimeMinutes: plan.iceTimeMinutes, focus: plan.focus, fieldPlayers: plan.fieldPlayers, goalies: plan.goalies, updatedAt: plan.updatedAt },
+      items: plan.items.flatMap((it) => {
+        const e = d.exercises.find((x) => x.id === it.exerciseId);
+        return e
+          ? [{ exercise: { id: e.id, name: e.name, description: e.description, category: e.category, area: e.area, intensity: e.intensity }, startMinute: it.startMinute, durationMinutes: it.durationMinutes }]
+          : [];
+      }),
+    };
   }
 
   // ------------------------------------------------------------------ Trainings
@@ -351,8 +442,9 @@ export class MockRepository implements Repository {
     const t = d.trainings.find((x) => x.id === plan.trainingId);
     if (!t) throw new Error("Training nicht gefunden.");
     await this.requireCoach(t.teamId);
+    const shareToken = d.plans.find((p) => p.trainingId === plan.trainingId)?.shareToken ?? null;
     d.plans = d.plans.filter((p) => p.trainingId !== plan.trainingId);
-    d.plans.push({ ...clone(plan), updatedAt: new Date().toISOString() });
+    d.plans.push({ ...clone(plan), shareToken, updatedAt: new Date().toISOString() });
   }
 
   async listTemplates(teamId: string) {

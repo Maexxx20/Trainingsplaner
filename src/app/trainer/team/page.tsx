@@ -5,6 +5,8 @@ import { getRepository } from "@/lib/data";
 import { NotSignedIn } from "@/components/not-signed-in";
 import { CopyField } from "@/components/copy-field";
 import { CoachList, RosterEditor } from "@/components/roster-editor";
+import { CsvImport } from "@/components/csv-import";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 
 export const metadata = { title: "Team – Eistraining" };
 
@@ -59,6 +61,20 @@ async function Team({ searchParams }: { searchParams: PageProps<"/trainer/team">
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold">Kader</h2>
         <RosterEditor players={players} />
+        <details className="rounded-xl border border-slate-200 p-3" open={players.length === 0}>
+          <summary className="cursor-pointer font-medium">Spielerliste importieren (CSV)</summary>
+          <div className="mt-3">
+            <CsvImport existing={players.map((p) => ({ firstName: p.firstName, lastName: p.lastName }))} />
+          </div>
+        </details>
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <div>
+          <h2 className="font-semibold">Trainings im Handykalender</h2>
+          <p className="text-sm text-slate-600">Ein Abo für alle Trainings des Teams. Spieler finden den Link auch auf ihrer Trainingsseite.</p>
+        </div>
+        <CalendarSubscribe url={`${origin}/kalender/${team.calendarToken}.ics`} canRotate />
       </section>
 
       <section className="card space-y-4 p-5">

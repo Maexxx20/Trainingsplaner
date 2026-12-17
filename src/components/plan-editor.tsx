@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePlan } from "./share-plan";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { storeOfflinePlan } from "@/lib/offline-plan";
@@ -27,6 +28,8 @@ interface Props {
   registrationOpen: boolean;
   exercises: Exercise[];
   savedPlan: SavedPlan | null;
+  /** Bereits geteilter Link zum Plan */
+  shareUrl?: string | null;
   /** Ist die KI-Variante eingerichtet (ANTHROPIC_API_KEY auf dem Server gesetzt)? */
   aiEnabled?: boolean;
   /** Vorlagen des Teams (Extra 2) */
@@ -62,7 +65,7 @@ function clock(start: string, plusMinutes: number): string {
   return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
-export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false, templates: initialTemplates = [] }: Props) {
+export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false, templates: initialTemplates = [], shareUrl = null }: Props) {
   const [fieldPlayers, setFieldPlayers] = useState(savedPlan?.fieldPlayers ?? counts.skaters);
   const [goalies, setGoalies] = useState(savedPlan?.goalies ?? counts.goalies);
   const [iceTime, setIceTime] = useState(savedPlan?.iceTimeMinutes ?? training.iceTimeMinutes);
@@ -440,6 +443,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
               {templateMsg && <p className="mt-1 text-sm text-slate-600" role="status">{templateMsg}</p>}
             </div>
           )}
+          {saveState === "saved" && !benchView && <SharePlan trainingId={training.id} initialUrl={shareUrl} />}
           {saveState === "saved" && !benchView && (
             <p className="no-print text-sm text-slate-600">
               Auf diesem Gerät auch ohne Empfang lesbar:{" "}

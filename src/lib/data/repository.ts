@@ -2,6 +2,7 @@ import type {
   Attendance,
   AttendanceStatus,
   Coach,
+  CalendarFeed,
   CurrentUser,
   Exercise,
   Focus,
@@ -9,11 +10,13 @@ import type {
   PlayerRole,
   PlanTemplate,
   SavedPlan,
+  SharedPlan,
   Team,
   Training,
   Viewer,
 } from "../types";
 import type { ExerciseInput } from "../exercise-input";
+import type { ImportPlayer } from "../csv-import";
 
 export interface NewTraining {
   date: string;
@@ -61,6 +64,8 @@ export interface Repository {
   updatePlayer(playerId: string, patch: PlayerPatch): Promise<void>;
   /** Entfernt den Spieler aus dem Kader (inaktiv, Historie bleibt) */
   removePlayer(playerId: string): Promise<void>;
+  /** CSV-Import (nur Trainer): legt Spieler ohne Konto an, E-Mail nur für Trainer sichtbar. Liefert Anzahl. */
+  importPlayers(teamId: string, players: ImportPlayer[]): Promise<number>;
 
   // Trainings
   listTrainings(teamId: string, opts?: { from?: string; to?: string }): Promise<Training[]>;
@@ -82,6 +87,16 @@ export interface Repository {
   createExercise(teamId: string, input: ExerciseInput): Promise<Exercise>;
   /** Löscht eine eigene Übung; schlägt fehl, wenn sie in einem gespeicherten Plan steckt */
   deleteExercise(exerciseId: string): Promise<void>;
+
+  // Kalender-Abo und geteilte Pläne (Phase 4)
+  /** Öffentlich: Termine zum geheimen Kalender-Link (ohne Login) */
+  getCalendarFeed(token: string): Promise<CalendarFeed | null>;
+  /** Neuer Kalender-Link, der alte wird ungültig (nur Trainer) */
+  rotateCalendarToken(teamId: string): Promise<string>;
+  /** Plan per Link teilen oder Freigabe aufheben (nur Trainer). Liefert den Token oder null. */
+  setPlanShare(trainingId: string, enabled: boolean): Promise<string | null>;
+  /** Öffentlich: geteilter Plan zum geheimen Link (ohne Login) */
+  getSharedPlan(token: string): Promise<SharedPlan | null>;
 
   // Vorlagen (nur Trainer)
   listTemplates(teamId: string): Promise<PlanTemplate[]>;

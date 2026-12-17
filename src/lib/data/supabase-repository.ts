@@ -4,9 +4,11 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
 import type { ExerciseInput } from "../exercise-input";
+import type { ImportPlayer } from "../csv-import";
 import type {
   Attendance,
   AttendanceStatus,
+  CalendarFeed,
   Coach,
   CurrentUser,
   Exercise,
@@ -14,6 +16,7 @@ import type {
   PlayerRole,
   PlanTemplate,
   SavedPlan,
+  SharedPlan,
   Team,
   Training,
   Viewer,
@@ -70,6 +73,7 @@ const mapTeam = (r: any): Team => ({
   clubName: r.club_name ?? "",
   timezone: r.timezone,
   inviteCode: r.invite_code,
+  calendarToken: r.calendar_token ?? "",
 });
 
 const mapExercise = (r: any): Exercise => ({
@@ -235,6 +239,95 @@ export class SupabaseRepository implements Repository {
     return (rows ?? []).map(mapPlayer);
   }
 
+  async importPlayers(teamId: string, players: ImportPlayer[]) {
+    if (!players.length) return 0;
+    const sb = await this.client();
+    const inserted = check(
+      await sb
+        .from("players")
+        .insert(
+          players.map((p) => ({
+            team_id: teamId,
+            first_name: p.firstName,
+            last_name: p.lastName,
+            role: p.role,
+            jersey_number: p.jerseyNumber,
+          })),
+        )
+        .select("id"),
+    ) as { id: string }[];
+    const contacts = players.flatMap((p, i) => (p.email && inserted[i] ? [{ player_id: inserted[i].id, email: p.email }] : []));
+    if (contacts.length) check(await sb.from("player_contacts").insert(contacts));
+    return inserted.length;
+  }
+
+  async getCalendarFeed(token: string): Promise<CalendarFeed | null> {
+    if (token.length < 24) return null;
+    const sb = await this.client();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rows = check(await sb.rpc("team_calendar", { p_token: token })) as any[] | null;
+    if (!rows?.length) return null;
+    return {
+      teamName: rows[0].team_name,
+      clubName: rows[0].club_name ?? null,
+      timezone: rows[0].timezone,
+      trainings: rows
+        .filter((r) => r.training_id)
+        .map((r) => ({
+          id: r.training_id,
+          date: r.training_date,
+          startTime: String(r.start_time).slice(0, 5),
+          iceTimeMinutes: r.ice_time_minutes,
+          focus: r.focus,
+          location: r.location,
+        })),
+    };
+  }
+
+  async rotateCalendarToken(teamId: string) {
+    const sb = await this.client();
+    return check(await sb.rpc("rotate_calendar_token", { p_team: teamId })) as string;
+  }
+
+  async setPlanShare(trainingId: string, enabled: boolean) {
+    const sb = await this.client();
+    return (check(await sb.rpc("set_plan_share", { p_training: trainingId, p_enabled: enabled })) as string | null) ?? null;
+  }
+
+  async getSharedPlan(token: string): Promise<SharedPlan | null> {
+    if (token.length < 24) return null;
+    const sb = await this.client();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const r = check(await sb.rpc("shared_plan", { p_token: token })) as any;
+    if (!r) return null;
+    return {
+      teamName: r.team_name,
+      clubName: r.club_name ?? null,
+      timezone: r.timezone,
+      training: {
+        id: r.training.id,
+        date: r.training.training_date,
+        startTime: String(r.training.start_time).slice(0, 5),
+        iceTimeMinutes: r.training.ice_time_minutes,
+        focus: r.training.focus,
+        location: r.training.location,
+      },
+      plan: {
+        iceTimeMinutes: r.plan.ice_time_minutes,
+        focus: r.plan.focus,
+        fieldPlayers: r.plan.field_players,
+        goalies: r.plan.goalies,
+        updatedAt: r.plan.updated_at,
+      },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      items: (r.items ?? []).map((i: any) => ({
+        exercise: { id: i.exercise_id, name: i.name, description: i.description, category: i.category, area: i.area, intensity: i.intensity },
+        startMinute: i.start_minute,
+        durationMinutes: i.duration_minutes,
+      })),
+    };
+  }
+
   async addPlayer(
     teamId: string,
     input: { firstName: string; lastName: string; role: PlayerRole; jerseyNumber: number | null },
@@ -372,6 +465,7 @@ export class SupabaseRepository implements Repository {
       seed: plan.seed,
       generator: plan.generator,
       updatedAt: plan.updated_at,
+      shareToken: plan.share_token ?? null,
       items: items.map((i) => ({
         exerciseId: i.exercise_id,
         startMinute: i.start_minute,

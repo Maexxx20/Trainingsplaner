@@ -7,6 +7,8 @@ import { AttendanceToggle } from "@/components/attendance-toggle";
 import { DeadlineBadge, TrainingInfo } from "@/components/training-info";
 import { EmptyState } from "@/components/empty-state";
 import { NotSignedIn } from "@/components/not-signed-in";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { requestSiteUrl } from "@/lib/site-url";
 
 export const metadata = { title: "Meine Trainings – Eistraining" };
 
@@ -91,6 +93,15 @@ async function PlayerTrainings() {
             );
           })}
         </ul>
+      )}
+      {team && (
+        <details className="card p-4">
+          <summary className="cursor-pointer font-medium">📅 Trainings im Handykalender</summary>
+          <p className="mt-2 text-sm text-slate-600">Abonnieren, dann stehen alle Trainings automatisch in deinem Kalender.</p>
+          <div className="mt-3">
+            <CalendarSubscribe url={`${await requestSiteUrl()}/kalender/${team.calendarToken}.ics`} />
+          </div>
+        </details>
       )}
     </div>
   );

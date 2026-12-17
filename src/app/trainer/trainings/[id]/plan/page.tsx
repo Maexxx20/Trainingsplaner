@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getRepository, isSandbox } from "@/lib/data";
+import { requestSiteUrl } from "@/lib/site-url";
 import { summarizeAttendance } from "@/lib/attendance";
 import { formatDateShort, isRegistrationOpen } from "@/lib/time";
 import { NotSignedIn } from "@/components/not-signed-in";
@@ -54,6 +55,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         exercises={exercises}
         savedPlan={savedPlan}
         aiEnabled={aiAvailable() && !isSandbox(repo)}
+        shareUrl={savedPlan?.shareToken ? `${await requestSiteUrl()}/plan/${savedPlan.shareToken}` : null}
         templates={templates}
       />
     </div>

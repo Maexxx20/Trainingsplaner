@@ -43,6 +43,8 @@ export interface Team {
   timezone: string;
   /** Kurzer Code, mit dem Spieler beitreten */
   inviteCode: string;
+  /** Geheimer Teil des Kalender-Abo-Links (ICS) */
+  calendarToken: string;
 }
 
 export interface Coach {
@@ -108,6 +110,26 @@ export interface SavedPlan {
   generator: string;
   updatedAt: string;
   items: SavedPlanItem[];
+  /** Gesetzt, wenn der Plan per Link geteilt ist (nur lesen) */
+  shareToken?: string | null;
+}
+
+/** Öffentlich geteilter Plan (nur lesen, ohne Personen) */
+export interface SharedPlan {
+  teamName: string;
+  clubName: string | null;
+  timezone: string;
+  training: Pick<Training, "id" | "date" | "startTime" | "iceTimeMinutes" | "focus" | "location">;
+  plan: { iceTimeMinutes: number; focus: Focus; fieldPlayers: number; goalies: number; updatedAt: string };
+  items: { exercise: Pick<Exercise, "id" | "name" | "description" | "category" | "area" | "intensity">; startMinute: number; durationMinutes: number }[];
+}
+
+/** Termine fürs Kalender-Abo */
+export interface CalendarFeed {
+  teamName: string;
+  clubName: string | null;
+  timezone: string;
+  trainings: Pick<Training, "id" | "date" | "startTime" | "iceTimeMinutes" | "focus" | "location">[];
 }
 
 /** Gespeicherter Plan als Vorlage (Extra 2) */

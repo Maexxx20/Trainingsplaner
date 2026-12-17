@@ -13,7 +13,7 @@ export interface HealthReport {
   checkedAt: string;
 }
 
-const EXPECTED_SCHEMA = "20261220";
+const EXPECTED_SCHEMA = "20261221";
 
 /** Prüft Konfiguration und Datenbank. Wirft nie, sondern meldet Probleme als Text. */
 export async function runHealthCheck(env: Record<string, string | undefined> = process.env): Promise<HealthReport> {

@@ -18,6 +18,8 @@ export interface MockDb {
   exercises: Exercise[];
   plans: SavedPlan[];
   templates: PlanTemplate[];
+  /** E-Mail-Adressen aus dem CSV-Import, nur für Trainer (playerId → E-Mail) */
+  contacts: Record<string, string>;
   nextId: number;
 }
 
@@ -68,6 +70,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
     clubName: "EHC Demo",
     timezone: "Europe/Zurich",
     inviteCode: "EHC4DM",
+    calendarToken: "demo0kalender0abo0senioren1demo0",
   };
 
   const players: MockPlayer[] = ROSTER.map(([firstName, lastName, role, jersey], i) => ({
@@ -223,6 +226,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
     exercises: [...EXERCISES],
     plans: [],
     templates: [],
+    contacts: {},
     nextId: 100,
   };
 }

@@ -12,6 +12,7 @@ import { FOCUS_OPTIONS } from "@/lib/labels";
 import { weeklyDates } from "@/lib/series";
 import { randomCode } from "@/lib/codes";
 import { parseExerciseForm } from "@/lib/exercise-input";
+import { parsePlayerCsv } from "@/lib/csv-import";
 import type { AttendanceStatus, Focus, PlanTemplate, PlayerRole, SavedPlanItem } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false, error: string };
@@ -214,6 +215,48 @@ export async function addPlayerAction(_prev: ActionResult | null, formData: Form
     });
     invalidate();
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+/** CSV-Import: prüft die Datei auf dem Server erneut und legt nur gültige Zeilen an. */
+export async function importPlayersAction(csv: string): Promise<ActionResult & { imported?: number; skipped?: number }> {
+  try {
+    if (typeof csv !== "string") throw new Error("Ungültige Datei.");
+    const { repo, viewer } = await requireCoach();
+    const existing = await repo.listPlayers(viewer.teamId);
+    const result = parsePlayerCsv(csv, existing);
+    if (result.fileError) throw new Error(result.fileError);
+    const valid = result.rows.flatMap((r) => (r.player ? [r.player] : []));
+    if (!valid.length) throw new Error("Keine gültigen Zeilen zum Importieren.");
+    const imported = await repo.importPlayers(viewer.teamId, valid);
+    invalidate();
+    return { ok: true, imported, skipped: result.rows.length - valid.length };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+export async function rotateCalendarTokenAction(): Promise<ActionResult> {
+  try {
+    const { repo, viewer } = await requireCoach();
+    await repo.rotateCalendarToken(viewer.teamId);
+    invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+export async function setPlanShareAction(trainingId: string, enabled: boolean): Promise<ActionResult & { url?: string | null }> {
+  try {
+    if (typeof trainingId !== "string" || typeof enabled !== "boolean") throw new Error("Ungültige Anfrage.");
+    const { repo, viewer } = await requireCoach();
+    const training = await repo.getTraining(trainingId);
+    if (!training || training.teamId !== viewer.teamId) throw new Error("Training nicht gefunden.");
+    const token = await repo.setPlanShare(trainingId, enabled);
+    return { ok: true, url: token ? `${await requestSiteUrl()}/plan/${token}` : null };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
