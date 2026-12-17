@@ -38,6 +38,10 @@ in den SQL Editor einfügen und **Run** klicken. Jede Datei muss «Success» mel
 | 2 | `supabase/migrations/20261218000000_onboarding.sql` | Teamcodes, Beitritt, mehrere Trainer |
 | 3 | `supabase/migrations/20261219000000_plan_templates.sql` | Vorlagen |
 | 4 | `supabase/migrations/20261220000000_health.sql` | Prüffunktion für die Statusseite |
+| 5 | `supabase/migrations/20261221000000_umstieg.sql` | CSV-Kontakte, Kalender-Abo, geteilte Pläne |
+| 6 | `supabase/migrations/20261222000000_abo.sql` | Abo-Status (Gratis/Pro) |
+| 7 | `supabase/migrations/20261223000000_konto.sql` | Konto löschen, Datenexport, Rate-Limits, Längenprüfungen |
+| 8 | `supabase/migrations/20261224000000_erinnerungen.sql` | E-Mail-Erinnerungen (vorbereitet) |
 | … | alle weiteren Dateien in `supabase/migrations/`, nach Datum sortiert | spätere Erweiterungen |
 | Z | `supabase/seed.sql` | Übungsbibliothek (70 Übungen) |
 
@@ -67,11 +71,17 @@ Wenn eine Datei mit «already exists» abbricht, wurde sie schon eingespielt: ei
 | `NEXT_PUBLIC_SITE_URL` | z. B. `https://eistraining.vercel.app` | Deine Vercel-Adresse (Vercel → Projekt → *Domains*), ohne `/` am Schluss |
 | `ANTHROPIC_API_KEY` | optional | Claude Console → *Settings → API Keys*. Leer lassen = KI-Vorschlag ausgeblendet |
 | `ANTHROPIC_MODEL` | optional | Leer lassen (Standard `claude-opus-5-5`) |
+| `DEFAULT_PLAN` | optional, `free` oder `pro` | Leer = `free`. Während der Testphase `pro`, dann haben alle Teams alle Funktionen |
+| `CRON_SECRET` | optional | Selbst erfinden, z. B. `openssl rand -hex 32`. Schaltet den täglichen Erinnerungs-Job ein (heute ohne echten Versand). Leer = Job aus |
+| `SUPABASE_SERVICE_ROLE_KEY` | optional, **geheim** | Nur für den Erinnerungs-Job. Supabase → *Project Settings → API Keys* → **service_role** / **secret**. Erst eintragen, wenn ein Versanddienst eingebaut ist |
+| `EMAIL_PROVIDER` | optional | Leer lassen (= `console`, nichts wird verschickt) |
 
 Wichtig:
 
 - Der `anon`/`publishable` Schlüssel darf öffentlich sein. Die Rechte regeln die Zugriffsregeln (RLS) in der Datenbank.
-- Den `service_role`/`secret` Schlüssel braucht die App **nicht**. Nie in Vercel eintragen.
+- Den `service_role`/`secret` Schlüssel braucht die App für den normalen Betrieb **nicht**. Er ist nur für den
+  späteren E-Mail-Erinnerungs-Job gedacht, liegt dann ausschliesslich als Server-Variable in Vercel
+  (nie mit `NEXT_PUBLIC_` davor) und gehört nie ins Repository.
 - `ANTHROPIC_API_KEY` ist geheim. Nur in Vercel eintragen, nie ins Repository.
 - Nach jeder Änderung an Variablen neu deployen (*Redeploy*), sonst gelten die alten Werte.
 
@@ -127,6 +137,23 @@ einfach ein neues Team in der App an.
 
 Ein Vorschlag kostet je nach Modell etwa 1–3 Rappen. Pro Nutzer gibt es ein Rate-Limit.
 
+## 9. Rechtstexte ausfüllen (vor dem ersten echten Team)
+
+1. In `src/lib/legal.ts` alle Werte in `[ECKIGEN KLAMMERN]` ersetzen: Name, Adresse, E-Mail, Region der Datenbank
+   (Schritt 1.4), ob du den KI-Vorschlag nutzt, Versanddienst für Mails.
+2. `/datenschutz` und `/impressum` durchlesen. Gelb markierte Stellen sind noch Platzhalter.
+3. **Die Texte sind Vorlagen und keine Rechtsberatung.** Vor dem Einsatz mit echten Personen von einer Fachperson
+   prüfen lassen (z. B. Datenschutzberatung, Anwaltskanzlei oder der Rechtsdienst deines Verbands).
+4. Den Hinweis «Vorlage – vor der Veröffentlichung prüfen lassen» erst entfernen, wenn das geschehen ist
+   (`ReviewNotice` in `src/components/legal-text.tsx`).
+
+## 10. E-Mail-Erinnerungen (später)
+
+Vorbereitet, aber ohne echten Versand: Jeden Tag gegen 17 Uhr (Vercel Cron, `vercel.json`) sucht `/api/cron/erinnerungen`
+die Spieler, die sich für das Training von morgen noch nicht gemeldet haben. Heute wird nur eine Logzeile geschrieben.
+Zum Einschalten braucht es einen Versanddienst im Code (siehe NEXT_STEPS.md, «E-Mail-Versand»), dann
+`CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` und `EMAIL_PROVIDER` setzen. Ohne `CRON_SECRET` bleibt der Job aus.
+
 ---
 
 ## Variante mit Terminal (optional)
@@ -154,3 +181,5 @@ Spätere Migrationen kommen mit `npx supabase db push` dazu.
 | Link in der Mail führt auf `localhost` | Site URL und Redirect URLs in Supabase (Schritt 4.2) und `NEXT_PUBLIC_SITE_URL` prüfen |
 | Nach dem Login «Anmeldung fehlgeschlagen» | Link im selben Browser öffnen, in dem er angefordert wurde. Links sind 1 Stunde gültig |
 | Änderungen an Variablen wirken nicht | In Vercel *Redeploy* |
+| «Zu viele Versuche» / «Kurze Pause» beim Beitritt | Rate-Limit gegen Durchprobieren von Codes. 10 Minuten warten |
+| Cron-Job meldet «CRON_SECRET fehlt» | Erwartet, solange die Erinnerungen nicht eingeschaltet sind |

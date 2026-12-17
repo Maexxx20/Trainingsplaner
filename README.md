@@ -1,4 +1,4 @@
-# Eistraining – Trainingsplaner für Eishockeyclubs (MVP)
+# Eistraining – Trainingsplaner für Eishockeyclubs
 
 Web-App für Amateur-Eishockeyclubs. Sie löst zwei Probleme:
 
@@ -15,22 +15,28 @@ cp .env.example .env.local   # DATA_SOURCE=mock ist voreingestellt
 npm run dev
 ```
 
-Dann http://localhost:3000 öffnen. Oben rechts wechselt man die **Demo-Rolle** (Trainer, ein Spieler oder "Neue Person" zum Ausprobieren des Onboardings). Die Demo-Daten liegen im Speicher des Servers; ein Neustart setzt sie zurück.
+Dann http://localhost:3000 öffnen. Der Knopf **«▶ Live ausprobieren»** öffnet eine eigene Demo mit Beispielteam (ohne Anmeldung, wird nach 1 Std. Inaktivität verworfen). Oben rechts wechselt man die **Demo-Rolle** (Trainer, ein Spieler oder "Neue Person" zum Ausprobieren des Onboardings). Die Demo-Daten liegen im Speicher des Servers; ein Neustart setzt sie zurück.
 
 ## Was funktioniert
 
 | Bereich | Seite | Inhalt |
 | --- | --- | --- |
-| Startseite | `/` | Landingpage mit App-Darstellungen, "Team erstellen", Preise "Bald verfügbar" |
+| Startseite | `/` | Landingpage, «Live ausprobieren» (Demo ohne Registrierung), Preise Gratis/Pro |
+| Demo | `/demo` | Eigene Sandbox mit Beispielteam, Führung in 3 Schritten, zurücksetzbar |
 | Onboarding | `/login`, `/start` | Anmeldung per Magic Link (Konto entsteht automatisch), Team erstellen oder mit Teamcode beitreten |
 | Einladung | `/beitreten/CODE`, `/trainer/beitreten/CODE` | Spieler: Name + Feldspieler/Goalie, fertig. Zweiter Trainer mit eigenem Code |
-| Übungen | `/uebungen` | 70 Übungen + eigene Übungen des Teams, Filter nach Fokus, Kategorie, Freitext |
+| Übungen | `/uebungen` | 70 Übungen (26 mit Eisfeld-Skizze) + eigene Übungen des Teams, Filter nach Fokus, Kategorie, Freitext |
 | Spieler | `/trainings` | Kommende Trainings, An-/Abmelden mit einem Tipp, Sperre nach Anmeldeschluss |
 | Trainer | `/trainer` | Trainingsübersicht mit Zählern, Training erfassen, auch wöchentlich wiederkehrend |
-| Trainer | `/trainer/team` | Einladungslink und Teamcode, Kader bearbeiten/entfernen, Trainer verwalten |
+| Trainer | `/trainer/team` | Einladungslink und Teamcode, Kader bearbeiten/entfernen, CSV-Import, Kalender-Abo, Trainer verwalten |
 | Trainer | `/trainer/trainings/[id]` | Live-Zähler, Namenslisten, Korrektur von Hand, Training/Serie löschen |
 | Trainer | `/trainer/trainings/[id]/plan` | Plan generieren (Regeln oder KI), tauschen/verschieben, Dauer anpassen, Vorlagen, speichern, drucken, Bandenansicht |
-| Trainer | `/trainer/statistik` | Trainingsbeteiligung pro Spieler über 4/8/12 Wochen |
+| Trainer | `/trainer/statistik` | Trainingsbeteiligung pro Spieler über 4/8/12 Wochen (Pro) |
+| Geteilter Plan | `/plan/<token>` | Gespeicherter Plan nur lesen, z. B. für den Assistenztrainer |
+| Kalender | `/kalender/<token>.ics` | Trainings als abonnierbarer Kalender pro Team |
+| Konto | `/konto` | Eigene Daten herunterladen (JSON), Erinnerungen an/aus, Konto löschen |
+| Rechtliches | `/datenschutz`, `/impressum`, `/preise` | Vorlagen (revDSG) mit markierten Platzhaltern, Preisstufen |
+| Betrieb | `/status`, `/api/health`, `/api/cron/erinnerungen` | Prüfseite nach dem Deployment, täglicher Erinnerungs-Job (ohne Versand) |
 | Offline | `/offline` | Zuletzt gespeicherter Plan, auch ohne Empfang (PWA) |
 
 ## Befehle
@@ -44,19 +50,29 @@ npm run lint       # ESLint
 npm run typecheck  # TypeScript
 npm run seed:sql   # supabase/seed.sql aus data/exercises.ts erzeugen
 npm run supabase:demo  # lokale Supabase mit Demo-Konten füllen
+npm run e2e        # End-to-End-Tests (Playwright, Mock-Modus, Desktop + 375 px)
+npm run check:secrets  # nach dem Build: keine Geheimnisse im Client-Bundle
+npm run check:deploy -- https://deine-adresse   # Deployment prüfen
 npx supabase test db   # Datenbank- und RLS-Tests (pgTAP), braucht laufende lokale Supabase
 ```
 
 ## Tests im Überblick
 
-- **165 Unit-Tests** (`npm test`): Generator, Zeitlogik, Anmeldungen, Serien, KI-Generator und Route mit gemockter API, Statistik, Vorlagen, Übungs-Eingaben.
-- **70 Datenbank-Tests** (`npx supabase test db`): RLS mit zwei Teams und den Rollen Trainer/Spieler, Onboarding, Vorlagen, eigene Übungen.
-- Durchgeklickt im Headless-Chrome auf 375 px Breite, im Demo-Modus und mit lokaler Supabase (inkl. echtem Magic Link über Mailpit).
+- **216 Unit-Tests** (`npm test`): Generator, Zeitlogik, Anmeldungen, KI-Route mit gemockter API, CSV-Import, ICS, Abo-Grenzen, Validierung, Rate-Limits, Erinnerungen, Mehrsprachigkeit, Skizzen.
+- **127 Datenbank-Tests** (`npx supabase test db`): RLS mit zwei Teams, Onboarding, Vorlagen, Kalender/Teilen, Abo, Konto löschen/Export, Rate-Limits, Erinnerungen.
+- **62 End-to-End-Tests** (`npm run e2e`, je auf Desktop und 375 px): Trainer erstellt Team, Spieler tritt per Code bei und meldet sich an, Plan erstellen und speichern, Demo-Modus, CSV/Kalender/Teilen, Pro-Hinweise, Konto, Sprache, Barrierefreiheit (axe, WCAG 2.1 AA, Tastatur).
+- **CI** (`.github/workflows/ci.yml`) bei jedem Push: Lint, Typecheck, Unit-Tests, Build, Secret-Check, E2E und Datenbank-Tests mit Supabase CLI.
 
 ## Struktur
 
 ```
 data/exercises.ts              Übungssammlung (Seed, 70 Übungen)
+data/diagrams.ts               Eisfeld-Skizzen (Koordinaten), gezeichnet von src/components/rink-diagram.tsx
+src/i18n/                      Wörterbücher (de vollständig, fr als Struktur)
+src/lib/plans.ts, billing.ts   Abo-Stufen Gratis/Pro, Anschlussstelle für Stripe
+src/lib/reminders.ts, email/   E-Mail-Erinnerung mit austauschbarem Versanddienst (heute ohne Versand)
+src/lib/legal.ts               Angaben für Datenschutz/Impressum (Platzhalter)
+e2e/                           Playwright-Tests
 src/lib/generator/             Trainingsgenerator: Regeln (generate-plan.ts) und KI (claude.ts), mit Tests
 src/lib/ai.ts                  Liest ANTHROPIC_API_KEY (nur Server)
 src/lib/data/                  Datenschicht: Repository-Interface, Mock, Supabase
@@ -138,4 +154,5 @@ Die App ist eine PWA. Im Produktionsbuild (`npm run build && npm start`, bzw. au
 
 - `DECISIONS.md` – getroffene Entscheidungen und Annahmen
 - `NEXT_STEPS.md` – sinnvolle nächste Schritte
-- `ZUSAMMENFASSUNG.md` – was in Teil 2 neu ist, was getestet ist und was nicht
+- `DEPLOY.md` – Schritt-für-Schritt-Anleitung für Supabase Cloud und Vercel
+- `ZUSAMMENFASSUNG.md` – was in Teil 3 neu ist, was getestet ist und was nur du machen kannst

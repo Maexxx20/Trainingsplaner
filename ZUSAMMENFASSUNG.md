@@ -1,26 +1,30 @@
-# Zusammenfassung Teil 2
+# Zusammenfassung Teil 3: Bereit für echte Nutzer
 
-Ziel: Aus dem Prototyp wird etwas, das ein echtes Team ausprobieren kann. Details zu jeder Entscheidung in `DECISIONS.md`.
+Alles ist auf `main` und läuft ohne Zugangsdaten mit Platzhaltern. Es wurden keine Konten angelegt und keine Schlüssel eingetragen.
 
 ## Was neu ist
 
-- **Supabase-Modus abgesichert:** lokale Supabase mit allen Migrationen, RLS-Tests mit zwei Teams und den Rollen Trainer/Spieler, Demo-Skript für lokale Konten.
-- **Onboarding:** Anmeldung per Magic Link, Team erstellen, Spieler treten per Link oder 6-stelligem Teamcode bei (Name, Feldspieler/Goalie, fertig). Trainer bearbeiten und entfernen Spieler, laden einen zweiten Trainer ein und legen wiederkehrende Trainings an (z. B. jeden Dienstag 18:15, 60 Min.). Im Demo-Modus geht alles ohne Zugangsdaten ("Neue Person" oben rechts).
-- **KI-Vorschlag:** Route `/api/plan-vorschlag` über die Claude API, Key nur aus `ANTHROPIC_API_KEY`. Die KI wählt nur Übungen aus der Sammlung (per ID), jede Antwort läuft durch die bestehenden Prüfregeln, bei Fehler oder ungültiger Antwort kommt automatisch ein regelbasierter Plan. Freitext-Notiz für den Trainer. Ohne Key ist der Knopf ausgeblendet.
-- **Handy:** installierbar (Manifest, Icon), der zuletzt gespeicherte Plan ist offline lesbar, alle Seiten auf 375 px geprüft und korrigiert.
-- **Startseite** mit drei Abschnitten, Darstellungen aus echten App-Bausteinen, "Team erstellen" und Preis-Platzhalter "Bald verfügbar".
-- **Extras:** Statistik zur Trainingsbeteiligung, Pläne als Vorlage, eigene Übungen pro Team.
+- **Deployment:** `DEPLOY.md` Schritt für Schritt (Supabase, Migrationen, Magic Link, Vercel, alle Variablen mit Fundort). Prüfseite `/status` und `npm run check:deploy` mit klaren Meldungen statt Absturz. Demo-Team-Skript `supabase/cloud-demo-seed.sql` für die Cloud.
+- **CI:** GitHub Actions mit Lint, Typecheck, Unit-Tests, Build, Secret-Check, Playwright und Datenbank-Tests (Supabase CLI im Runner).
+- **«▶ Live ausprobieren»:** Jeder Besucher bekommt ohne Registrierung ein eigenes Beispielteam mit Spielern, Anmeldungen und Trainings, eine Führung in drei Schritten und einen Knopf zum Zurücksetzen. Nichts davon landet in der Datenbank.
+- **Umstieg:** Spielerliste per CSV mit Vorschau und Fehlern pro Zeile, Kalender-Abo (ICS) pro Team, teilbarer Nur-Lese-Link zum Plan.
+- **Abo vorbereitet:** Gratis und Pro als zentrale Feature-Flags (`src/lib/plans.ts`), Abo-Tabelle, freundliche Pro-Hinweise, Seite `/preise`. Stripe ist nicht eingebaut, nur beschrieben (NEXT_STEPS.md).
+- **Vertrauen:** Datenschutzerklärung und Impressum als revDSG-Vorlagen mit gelben Platzhaltern, Konto löschen und Daten exportieren für Spieler und Trainer, serverseitige Validierung, Rate-Limits (KI, Teamcode, Magic Link), Prüfung auf Geheimnisse im Client.
+- **Extras:** E-Mail-Erinnerung «Training morgen» mit austauschbarem Versanddienst (heute ohne Versand, abbestellbar), Mehrsprachigkeit (Deutsch vollständig, Französisch als Struktur mit Umschalter), Eisfeld-Skizzen für 26 Übungen.
 
 ## Was getestet ist
 
-- 165 Unit-Tests (`npm test`), davon 24 für die KI mit gemockter API: gültige Antwort, API-Fehler, keine Verbindung, Zeitüberschreitung, kein JSON, erfundene/doppelte Übung, Goalie-Übung ohne Goalie, falsche Reihenfolge, Ablehnung, abgeschnittene Antwort, fehlender Key. `fetch` ist in diesen Tests gesperrt.
-- 70 Datenbank-Tests (`npx supabase test db`, pgTAP): fremde Teams sehen nichts, Spieler ändern nur die eigene Anmeldung und nur bis zum Anmeldeschluss, Trainer verwalten nur ihr Team, dazu Onboarding, Vorlagen, eigene Übungen.
-- Build, Lint und Typecheck grün nach jeder Phase.
-- Im Headless-Chrome auf 375 px durchgeklickt: Demo-Modus (alle Seiten, Onboarding, Vorlagen, eigene Übungen, Offline-Plan) und lokale Supabase mit echtem Magic Link über Mailpit (Onboarding, Team-Trennung, Vorlagen, eigene Übungen, Statistik). Der KI-Ablauf mit einem lokalen Fake-Server statt der echten API.
+- 216 Unit-Tests, 127 Datenbank-Tests (pgTAP), 62 End-to-End-Tests (Desktop und 375 px), alle grün. Lint, Typecheck, Build und Secret-Check grün.
+- Barrierefreiheit mit axe (WCAG 2.1 AA) auf allen Hauptseiten, Bedienung nur mit Tastatur, Kontraste nachgebessert.
+- Zusätzlich gegen eine lokale Supabase (Docker) durchgespielt: Demo-Modus lässt die Datenbank unberührt, CSV-Import, Kalender, Teilen, Abo-Stufen, Datenexport, Konto löschen (inkl. Login-Konto), Erinnerungs-Job mit Service-Schlüssel.
+- **Nicht getestet** (keine Zugangsdaten): Supabase Cloud, Vercel, echter Mailversand, echte Claude API, echte Handys.
 
-## Was nicht getestet werden konnte
+## Was nur du machen kannst
 
-- **Echte Claude API:** kein Key vorhanden. Ob die Vorschläge fachlich gut sind, ist offen; ungültige Vorschläge fängt die App ab.
-- **Echtes Supabase-Projekt in der Cloud** und echter Mailversand: nur lokal mit Mailpit.
-- **Installation auf echten Handys** (iPhone/Android): nur Headless-Chrome. Die PWA braucht im Betrieb HTTPS.
-- Lasttests und Verhalten mit vielen Teams.
+1. **Supabase-Projekt** anlegen (Region Zürich oder Frankfurt), Migrationen und `seed.sql` einspielen (DEPLOY.md Schritte 1–2).
+2. **Vercel-Projekt** mit dem Repository verbinden und Variablen eintragen: `DATA_SOURCE=supabase`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` (Schritt 3).
+3. **Magic Link:** Site URL und Redirect-URL in Supabase setzen und einen **eigenen SMTP-Dienst** für die Login-Mails eintragen (Schritt 4).
+4. `/status` öffnen, bis «Alles bereit» steht (Schritt 5). Optional Demo-Team mit deiner E-Mail einspielen (Schritt 6).
+5. **Rechtstexte:** Angaben in `src/lib/legal.ts` ausfüllen und Datenschutzerklärung/Impressum von einer Fachperson prüfen lassen (Schritt 9).
+6. Optional: `ANTHROPIC_API_KEY` mit Ausgabenlimit für den KI-Vorschlag, `DEFAULT_PLAN=pro` für die Testphase.
+7. Später: Versanddienst für Erinnerungen wählen, Stripe-Konto und Pro-Preis, französische Texte prüfen lassen (NEXT_STEPS.md).

@@ -1,30 +1,58 @@
 # Nächste Schritte
 
-Stand nach Teil 2. Grob nach Nutzen sortiert.
+Stand nach Teil 3 (bereit für ein erstes echtes Team). Grob nach Nutzen sortiert.
 
-## Vor dem ersten echten Team
+## Vor dem ersten echten Team (nur Mäx)
 
-1. **Echtes Supabase-Projekt aufsetzen** (bisher nur lokal getestet): Migrationen, Seed, Redirect-URL, eigener SMTP-Dienst für die Magic Links (der eingebaute Versand ist auf wenige Mails pro Stunde begrenzt). Danach einmal den ganzen Ablauf mit zwei echten Handys durchspielen.
-2. **Hosting** (z. B. Vercel) mit `DATA_SOURCE=supabase` und HTTPS. Erst dann ist die App wirklich installierbar (PWA braucht HTTPS).
-3. **KI-Vorschlag mit echtem Key ausprobieren** und ein paar Vorschläge beurteilen. Die Prüfregeln verhindern ungültige Pläne, aber ob die Vorschläge fachlich gut sind, muss ein Trainer sagen. Kosten pro Vorschlag im Auge behalten (Modell über `ANTHROPIC_MODEL` wählbar).
-4. **Datenschutz:** Datenschutzerklärung und Impressum, Löschung eines Kontos auf Wunsch (heute nur über Supabase).
+1. **Supabase-Cloud und Vercel** nach `DEPLOY.md` einrichten, `/status` muss «Alles bereit» zeigen.
+2. **Eigener SMTP-Dienst** für die Login-Mails (DEPLOY.md Schritt 4.3).
+3. **Rechtstexte** in `src/lib/legal.ts` ausfüllen und prüfen lassen (DEPLOY.md Schritt 9).
+4. Einmal mit zwei echten Handys durchspielen: Team erstellen, Beitritt per Link, Anmelden, Plan erstellen, Kalender-Abo.
+5. Optional: `ANTHROPIC_API_KEY` setzen und ein paar KI-Vorschläge fachlich beurteilen.
+
+## Technisch, sobald mehr als ein Team die App nutzt
+
+6. **Gemeinsamer Speicher für Demo-Sandboxen und Rate-Limits** (z. B. Upstash Redis / Vercel KV). Heute liegen beide im
+   Speicher einer Server-Instanz: auf Vercel kann eine Demo bei einem Kaltstart zurückgesetzt werden, und das
+   Rate-Limit im Speicher gilt pro Instanz (die Datenbank-Limits beim Beitritt gelten trotzdem überall).
+7. **Fehler-Monitoring** (z. B. Sentry) und Vercel Analytics ohne Cookies.
+8. **Backups**: Supabase Gratis-Stufe hat keine Point-in-Time-Recovery. Ab dem ersten zahlenden Club Pro-Stufe von Supabase.
+9. Demo-Modus: Kalender-Abo und geteilte Pläne lesen heute den globalen Datenbestand statt der persönlichen Sandbox.
+
+## E-Mail-Versand (Erinnerungen)
+
+Vorbereitet: `src/lib/reminders.ts` (wer, Text), `src/lib/email/sender.ts` (austauschbarer Versand), Route
+`/api/cron/erinnerungen`, Cron in `vercel.json`, Abmelden unter «Konto».
+
+1. Dienst wählen (z. B. Resend, Postmark oder Brevo; für Schweizer Daten ggf. einen Anbieter mit Servern in der EU/CH).
+   Absender-Domain verifizieren (SPF, DKIM).
+2. Klasse `ResendEmailSender implements EmailSender` (o. ä.) mit `fetch` auf die API des Dienstes, Schlüssel aus einer
+   Server-Variable (z. B. `RESEND_API_KEY`), `delivers = true`. In `getEmailSender()` bei `EMAIL_PROVIDER=resend` zurückgeben.
+3. In Vercel `EMAIL_PROVIDER`, den Schlüssel des Dienstes, `CRON_SECRET` und `SUPABASE_SERVICE_ROLE_KEY` setzen.
+4. Testlauf ohne Versand: `curl -H "Authorization: Bearer $CRON_SECRET" "https://<domain>/api/cron/erinnerungen?probe=1"`.
+5. Datenschutzerklärung um den Versanddienst ergänzen (`src/lib/legal.ts`).
+6. Danach sinnvoll: Zusammenfassung an den Trainer nach Anmeldeschluss, Web-Push als Alternative zur Mail.
+
+## Mehrsprachigkeit
+
+10. Seiten nach und nach auf das Wörterbuch umstellen (`src/i18n/messages/de.ts`), zuerst Spieler-Seiten
+    (`/trainings`, `/beitreten`), weil Spieler am ehesten nur Französisch sprechen.
+11. Französische Texte von einer französischsprachigen Person prüfen und ergänzen lassen, danach Übungen übersetzen
+    (Name und Beschreibung pro Sprache in `data/exercises.ts`).
+12. Für die Landingpage eigene Sprach-URLs (`/fr`), damit Suchmaschinen sie finden.
 
 ## Funktionen
 
-5. **Benachrichtigungen:** Erinnerung an Spieler ohne Antwort (z. B. 24 Std. vorher) und Zusammenfassung an den Trainer nach Anmeldeschluss (Web-Push oder E-Mail über Supabase Edge Functions + Cron).
-6. **Mehrere Teams pro Person** (z. B. Trainer der Junioren und Spieler bei den Senioren) mit Team-Umschalter.
-7. **Beitrittsdatum** pro Spieler, damit die Statistik neue Spieler fair rechnet; Anwesenheit vom Trainer bestätigen lassen statt Anmeldung = Teilnahme.
-8. **Eigene Übungen bearbeiten**, Übungen als Favorit markieren oder für das Team ausblenden.
-9. **Plan teilen** mit Spielern (Lesezugriff) und als PDF.
-10. **Echtzeit-Zähler** mit Supabase Realtime statt Neuladen alle 15 Sekunden.
-11. **Planung über mehrere Trainings:** zuletzt verwendete Übungen seltener wählen, Schwerpunkte über einen Monat verteilen. Die KI kann dafür die letzten Pläne als Kontext bekommen.
-12. **Skizzen zu Übungen** (einfache Eisfeld-Diagramme).
+13. **Mehrere Teams pro Person** mit Team-Umschalter (Grenze für Pro ist vorbereitet).
+14. **Beitrittsdatum** pro Spieler, damit die Statistik neue Spieler fair rechnet; Anwesenheit vom Trainer bestätigen lassen.
+15. **Eigene Übungen bearbeiten** und mit eigener Skizze versehen (die Skizzen sind Daten, ein einfacher Editor ist möglich).
+16. **Echtzeit-Zähler** mit Supabase Realtime statt Neuladen alle 15 Sekunden.
+17. **Planung über mehrere Trainings:** zuletzt verwendete Übungen seltener wählen, Schwerpunkte über einen Monat verteilen.
 
 ## Produkt
 
-13. **Preise festlegen** (Platzhalter auf der Startseite). Naheliegend: ein Team gratis, KI-Vorschlag und mehrere Teams pro Club kostenpflichtig.
-14. **Clubs** mit mehreren Teams und gemeinsamer Übungssammlung.
-15. Mehrsprachigkeit (FR/IT/EN).
+18. **Preis für Pro festlegen** (`src/lib/plans.ts`) und Stripe anschliessen (unten).
+19. **Clubs** mit mehreren Teams und gemeinsamer Übungssammlung.
 
 ## Stripe anschliessen (Abo Pro)
 
