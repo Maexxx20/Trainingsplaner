@@ -2,16 +2,19 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import { ServiceWorkerRegister } from "@/components/service-worker";
 
 export const metadata: Metadata = {
   title: "Eistraining – Trainingsplaner für Eishockeyclubs",
   description: "An- und Abmeldungen fürs Training und automatische Trainingspläne für Amateur-Eishockeyteams.",
+  applicationName: "Eistraining",
+  appleWebApp: { capable: true, title: "Eistraining", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f8fafc",
+  themeColor: "#1f679c",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="no-print border-t border-slate-200 py-6 text-center text-xs text-slate-500">
           Eistraining · MVP
         </footer>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

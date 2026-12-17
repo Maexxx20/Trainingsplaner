@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { storeOfflinePlan } from "@/lib/offline-plan";
 import type { Exercise, Focus, SavedPlan, Training } from "@/lib/types";
 import {
   adjustDuration,
@@ -178,6 +180,29 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
     });
   };
 
+  // Gespeicherten Plan auch im Browser ablegen, damit er an der Bande offline lesbar ist.
+  useEffect(() => {
+    if (saveState !== "saved" || !plan) return;
+    storeOfflinePlan({
+      version: 1,
+      savedAt: new Date().toISOString(),
+      trainingId: training.id,
+      title: `Trainingsplan · ${dateLabel}`,
+      subtitle: `${training.startTime} Uhr · ${iceTime} Min. · ${fieldPlayers} Feldspieler, ${goalies} ${
+        goalies === 1 ? "Goalie" : "Goalies"
+      } · Fokus ${FOCUS_LABELS[focus]}`,
+      items: plan.items.map((i) => ({
+        name: i.exercise.name,
+        description: i.exercise.description,
+        category: CATEGORY_LABELS[i.exercise.category],
+        from: clock(training.startTime, i.startMinute),
+        to: clock(training.startTime, i.startMinute + i.durationMinutes),
+        minutes: i.durationMinutes,
+        area: AREA_LABELS[i.exercise.area],
+      })),
+    });
+  }, [saveState, plan, training.id, training.startTime, dateLabel, iceTime, fieldPlayers, goalies, focus]);
+
   const totalPlanned = plan?.items.reduce((s, i) => s + i.durationMinutes, 0) ?? 0;
 
   return (
@@ -285,6 +310,12 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
           </div>
 
           {saveError && <p role="alert" className="no-print text-sm text-rose-700">{saveError}</p>}
+          {saveState === "saved" && !benchView && (
+            <p className="no-print text-sm text-slate-500">
+              Auf diesem Gerät auch ohne Empfang lesbar:{" "}
+              <Link href="/offline" className="font-medium text-ice-700 hover:underline">Letzter Plan</Link>
+            </p>
+          )}
           {notice && <p className="no-print text-sm text-amber-700">{notice}</p>}
 
           {plan.generator === "claude" && plan.summary && !benchView && (

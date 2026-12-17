@@ -53,10 +53,10 @@ export function CodeEntry() {
           id="code"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          placeholder="z. B. EHC4DM"
+          placeholder="6 Zeichen, z. B. EHC4DM"
           autoCapitalize="characters"
           autoComplete="off"
-          className="input font-mono uppercase tracking-widest"
+          className="input font-mono uppercase tracking-widest placeholder:font-sans placeholder:normal-case placeholder:tracking-normal"
         />
       </div>
       <button className="btn-secondary w-full" disabled={!code.trim()}>Weiter</button>

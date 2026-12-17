@@ -44,13 +44,15 @@ function PlayerRow({ player }: { player: Player }) {
 
   if (!editing) {
     return (
-      <li className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-        <span className="text-sm">
-          {player.jerseyNumber !== null && <span className="mr-2 tabular-nums text-slate-400">#{player.jerseyNumber}</span>}
-          <span className="font-medium text-slate-800">{player.firstName} {player.lastName}</span>
-          <span className="ml-2 text-slate-500">{ROLE_LABELS[player.role]}</span>
+      <li className="flex items-center justify-between gap-2 py-2.5">
+        <span className="flex min-w-0 items-baseline gap-2 text-sm">
+          {player.jerseyNumber !== null && <span className="w-8 shrink-0 tabular-nums text-slate-400">#{player.jerseyNumber}</span>}
+          <span className="min-w-0">
+            <span className="block truncate font-medium text-slate-800">{player.firstName} {player.lastName}</span>
+            <span className="block text-xs text-slate-500">{ROLE_LABELS[player.role]}</span>
+          </span>
         </span>
-        <button type="button" className="btn-ghost min-h-9 px-3 text-xs" onClick={() => setEditing(true)}>Bearbeiten</button>
+        <button type="button" className="btn-ghost min-h-9 shrink-0 px-3 text-xs" onClick={() => setEditing(true)}>Bearbeiten</button>
       </li>
     );
   }

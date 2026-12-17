@@ -114,6 +114,10 @@ ANTHROPIC_API_KEY=dein-key      # Key aus der Claude Console
 
 Ohne Key ist der Knopf ausgeblendet. Die KI wählt nur Übungen aus der eigenen Sammlung, jede Antwort wird mit den Planregeln geprüft. Ist sie ungültig oder antwortet die KI nicht, erstellt die App automatisch einen regelbasierten Plan. Die Tests (`npm test`) machen keine echten API-Aufrufe.
 
+## Auf dem Handy installieren
+
+Die App ist eine PWA. Im Produktionsbuild (`npm run build && npm start`, bzw. auf dem Server) lässt sie sich installieren: Android/Chrome "App installieren", iPhone/Safari "Teilen → Zum Home-Bildschirm". Der zuletzt gespeicherte oder geöffnete Plan ist auf dem Gerät unter `/offline` auch ohne Empfang lesbar; ohne Netz landet jeder Seitenaufruf dort.
+
 ## Weitere Dokumente
 
 - `DECISIONS.md` – getroffene Entscheidungen und Annahmen
