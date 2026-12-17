@@ -20,7 +20,7 @@ export default function JoinPage({ params }: PageProps<"/beitreten/[code]">) {
 async function Join({ params }: { params: Promise<{ code: string }> }) {
   await connection();
   const { code } = await params;
-  const repo = getRepository();
+  const repo = await getRepository();
   const team = await repo.previewTeam(decodeURIComponent(code));
   if (!team) {
     return (

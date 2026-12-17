@@ -26,7 +26,7 @@ export default function TrainingDetailPage({ params }: PageProps<"/trainer/train
 async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return <NotSignedIn need="coach" />;
   const training = await repo.getTraining(id);

@@ -24,7 +24,7 @@ export default function ExercisesPage() {
 
 async function ExerciseList() {
   await connection();
-  const repo = getRepository();
+  const repo = await getRepository();
   const [exercises, viewer] = await Promise.all([repo.listExercises(), repo.getViewer()]);
   const isCoach = viewer?.kind === "coach";
   return (

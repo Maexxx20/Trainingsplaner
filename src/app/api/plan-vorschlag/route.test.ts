@@ -6,8 +6,10 @@ import { generatePlan } from "@/lib/generator";
 vi.mock("server-only", () => ({}));
 
 const viewer = { current: { kind: "coach", teamId: "t1" } as { kind: string; teamId: string } | null };
+const sandbox = vi.hoisted(() => ({ current: false }));
 vi.mock("@/lib/data", () => ({
-  getRepository: () => ({
+  isSandbox: () => sandbox.current,
+  getRepository: async () => ({
     getViewer: async () => viewer.current,
     getTraining: async (id: string) => (id === "tr1" ? { id: "tr1", teamId: "t1" } : id === "fremd" ? { id, teamId: "t2" } : null),
     listExercises: async () => EXERCISES,
@@ -87,5 +89,16 @@ describe("POST /api/plan-vorschlag", () => {
   it("prüft die Eingaben", async () => {
     expect((await post({ ...body, goalies: 9 })).status).toBe(400);
     expect((await post({ ...body, focus: "egal" })).status).toBe(400);
+  });
+  it("ist in der Demo-Sandbox ausgeschaltet (keine Kosten durch anonyme Besucher)", async () => {
+    sandbox.current = true;
+    try {
+      vi.stubEnv("ANTHROPIC_API_KEY", "test-key-nicht-echt");
+      const { status } = await post(body);
+      expect(status).toBe(403);
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      sandbox.current = false;
+    }
   });
 });

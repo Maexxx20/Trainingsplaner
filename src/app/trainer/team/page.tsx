@@ -19,7 +19,7 @@ export default function TeamPage({ searchParams }: PageProps<"/trainer/team">) {
 async function Team({ searchParams }: { searchParams: PageProps<"/trainer/team">["searchParams"] }) {
   await connection();
   const sp = await searchParams;
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return <NotSignedIn need="coach" />;
   const [team, players, coaches, coachCode] = await Promise.all([

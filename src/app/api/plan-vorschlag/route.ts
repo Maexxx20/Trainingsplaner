@@ -1,4 +1,4 @@
-import { getRepository } from "@/lib/data";
+import { getRepository, isSandbox } from "@/lib/data";
 import { aiAvailable, getClaudeGenerator } from "@/lib/ai";
 import { fallback, MAX_NOTE_LENGTH } from "@/lib/generator/claude";
 import { randomSeed } from "@/lib/generator";
@@ -42,7 +42,8 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "Ungültige Anfrage." }, 400);
   }
 
-  const repo = getRepository();
+  const repo = await getRepository();
+  if (isSandbox(repo)) return json({ ok: false, error: "In der Demo ist der KI-Vorschlag ausgeschaltet." }, 403);
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return json({ ok: false, error: "Nur Trainer können Pläne erstellen." }, 403);
   const training = await repo.getTraining(trainingId);

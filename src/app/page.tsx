@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getRepository } from "@/lib/data";
+import { getRepository, isSandbox } from "@/lib/data";
 import { EXERCISES } from "../../data/exercises";
 import { CoachMock, PlanMock, PlayerMock, SettingsMock } from "@/components/landing";
 
@@ -110,29 +110,40 @@ function Step({
 function CtaFallback() {
   return (
     <div className="flex flex-wrap gap-2">
-      <span className="btn-primary px-6 opacity-70">Team erstellen</span>
+      <a href="/demo" className="btn-primary px-6">▶ Live ausprobieren</a>
     </div>
   );
 }
 
 async function getStartTarget() {
   await connection();
-  const repo = getRepository();
+  const repo = await getRepository();
   const [viewer, user] = await Promise.all([repo.getViewer(), repo.getCurrentUser()]);
   return { repo, viewer, createHref: user || repo.source === "mock" ? "/start" : "/login?next=/start" };
 }
 
 async function StartButtons() {
   const { repo, viewer, createHref } = await getStartTarget();
+  const sandbox = isSandbox(repo);
+  const home = viewer?.kind === "player" ? "/trainings" : "/trainer";
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {viewer?.kind === "coach" && <Link href="/trainer" className="btn-primary px-6">Zu meinen Trainings</Link>}
-        {viewer?.kind === "player" && <Link href="/trainings" className="btn-primary px-6">Zu meinen Trainings</Link>}
-        {!viewer && <Link href={createHref} className="btn-primary px-6">Team erstellen</Link>}
-        <Link href="/uebungen" className="btn-secondary">Übungen ansehen</Link>
+        {sandbox ? (
+          <Link href={home} className="btn-primary px-6">Zurück zur Demo</Link>
+        ) : (
+          <a href="/demo" className="btn-primary px-6">▶ Live ausprobieren</a>
+        )}
+        {!sandbox && viewer && <Link href={home} className="btn-secondary">Zu meinen Trainings</Link>}
+        {!sandbox && !viewer && <Link href={createHref} className="btn-secondary">Team erstellen</Link>}
+        <Link href="/uebungen" className="btn-ghost">Übungen ansehen</Link>
       </div>
-      {repo.source === "mock" && (
+      {!sandbox && (
+        <p className="text-sm text-slate-600">
+          «Live ausprobieren» öffnet ein Beispielteam mit 20 Spielern und Trainings. Ohne Anmeldung, nichts wird gespeichert.
+        </p>
+      )}
+      {repo.source === "mock" && !sandbox && (
         <p className="text-sm text-slate-600">
           Demo-Modus: Oben rechts zwischen Trainer, Spielern und „Neue Person“ wechseln. Alle Daten sind Beispieldaten.
         </p>
@@ -145,8 +156,11 @@ async function FinalCta() {
   const { viewer, createHref } = await getStartTarget();
   const href = viewer?.kind === "coach" ? "/trainer" : viewer?.kind === "player" ? "/trainings" : createHref;
   return (
-    <Link href={href} className="btn inline-flex bg-white px-6 text-ice-700 hover:bg-ice-50">
-      {viewer ? "Zu meinen Trainings" : "Team erstellen"}
-    </Link>
+    <div className="flex flex-wrap justify-center gap-2">
+      <a href="/demo" className="btn inline-flex bg-white px-6 text-ice-700 hover:bg-ice-50">▶ Live ausprobieren</a>
+      <Link href={href} className="btn inline-flex border border-white/70 px-6 text-white hover:bg-white/10">
+        {viewer ? "Zu meinen Trainings" : "Team erstellen"}
+      </Link>
+    </div>
   );
 }

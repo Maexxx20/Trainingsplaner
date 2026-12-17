@@ -20,7 +20,7 @@ export default function PlayerTrainingsPage() {
 
 async function PlayerTrainings() {
   await connection();
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "player") return <NotSignedIn need="player" />;
 

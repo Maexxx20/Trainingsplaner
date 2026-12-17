@@ -17,7 +17,7 @@ export default function StartPage() {
 
 async function Start() {
   await connection();
-  const repo = getRepository();
+  const repo = await getRepository();
   const user = await repo.getCurrentUser();
   if (!user) redirect("/login?next=/start");
   const viewer = await repo.getViewer();

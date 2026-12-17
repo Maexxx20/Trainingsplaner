@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getRepository } from "@/lib/data";
+import { getRepository, isSandbox } from "@/lib/data";
+import { DemoTour } from "@/components/demo-tour";
 import { summarizeAttendance } from "@/lib/attendance";
 import { addDays, formatRelative, isRegistrationOpen, registrationDeadline, toZoned, trainingStart } from "@/lib/time";
 import { DeadlineBadge, TrainingInfo } from "@/components/training-info";
@@ -21,7 +22,7 @@ export default function TrainerPage() {
 
 async function TrainerOverview() {
   await connection();
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return <NotSignedIn need="coach" />;
 
@@ -42,6 +43,7 @@ async function TrainerOverview() {
 
   return (
     <div className="space-y-8">
+      {isSandbox(repo) && <DemoTour nextTrainingId={upcoming[0]?.id ?? null} playerUserId="u-p-3" />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-ice-700">{[team?.clubName, team?.name].filter(Boolean).join(" · ")}</p>

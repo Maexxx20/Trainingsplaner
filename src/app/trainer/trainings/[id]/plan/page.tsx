@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { getRepository } from "@/lib/data";
+import { getRepository, isSandbox } from "@/lib/data";
 import { summarizeAttendance } from "@/lib/attendance";
 import { formatDateShort, isRegistrationOpen } from "@/lib/time";
 import { NotSignedIn } from "@/components/not-signed-in";
@@ -22,7 +22,7 @@ export default function PlanPage({ params }: PageProps<"/trainer/trainings/[id]/
 async function Plan({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return <NotSignedIn need="coach" />;
   const training = await repo.getTraining(id);
@@ -53,7 +53,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         registrationOpen={isRegistrationOpen(training, new Date(), tz)}
         exercises={exercises}
         savedPlan={savedPlan}
-        aiEnabled={aiAvailable()}
+        aiEnabled={aiAvailable() && !isSandbox(repo)}
         templates={templates}
       />
     </div>

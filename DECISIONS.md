@@ -209,3 +209,13 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
   - Rollenwahl im Demo-Modus hatte auf dem Handy kein Label (war `display:none`), jetzt `sr-only`.
   - Neu: Sprunglink «Zum Inhalt springen», gut sichtbarer Fokusrahmen für alle bedienbaren Elemente, reduzierte Animationen bei `prefers-reduced-motion`.
 - Platzhaltertexte in Eingabefeldern bleiben hellgrau (sie sind kein Ersatz für Labels; alle Felder haben Labels).
+
+## Phase 3 – Demo-Modus «Live ausprobieren»
+
+- **Eine Sandbox pro Besucher, im Arbeitsspeicher:** `/demo` setzt ein zufälliges Cookie `demo_session` und öffnet die Trainer-Sicht eines frischen Beispielteams (gleiche Daten wie der Mock-Modus: 20 Spieler, Trainings, Anmeldungen, 12 Wochen Statistik). Alle Änderungen landen nur in dieser Sandbox, nie in Supabase. Funktioniert auch, wenn die App produktiv mit `DATA_SOURCE=supabase` läuft.
+- **Zurücksetzen:** automatisch nach 1 Stunde Inaktivität und spätestens nach 4 Stunden; zusätzlich Knopf «Zurücksetzen» im gelben Demo-Banner. «Demo beenden» löscht die Sandbox und das Cookie. Maximal 200 Sandboxen pro Server-Instanz (älteste fliegen raus).
+- **Bekannte Grenze auf Vercel:** Serverless-Instanzen teilen keinen Speicher. Landet ein Besucher auf einer anderen Instanz, startet seine Demo frisch. Für eine kurze Demo akzeptabel; robustere Variante (Redis/Vercel KV) in NEXT_STEPS.md.
+- **Technisch:** `getRepository()` ist jetzt `async` und entscheidet pro Anfrage: Sandbox-Cookie → `MockRepository` mit eigenem Speicher, sonst wie bisher nach `DATA_SOURCE`. Der Mock-Speicher wird dem Repository im Konstruktor übergeben.
+- **Führung in drei Schritten** auf der Trainer-Seite (nur in der Demo): Anmeldungen ansehen → Plan per Klick → Spieler-Sicht. Ziel: in unter einer Minute verstehen, was die App kann. «Live ausprobieren» ist der Hauptknopf auf der Startseite (oben und im Schlussteil).
+- **Kein KI-Vorschlag in der Demo:** Anonyme Besucher sollen keine API-Kosten verursachen. Knopf ausgeblendet, API antwortet mit 403.
+- Die Rollenwahl oben rechts (Trainer, Spieler, Neue Person) funktioniert auch in der Demo.

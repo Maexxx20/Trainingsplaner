@@ -11,11 +11,12 @@ export const VIEWER_COOKIE = "demo_viewer";
 /** Cookie-Wert für "neue Person ohne Team" (Onboarding testen) */
 export const NEWCOMER_PREFIX = "u-new-";
 
-// Der Mock-Speicher lebt im Prozess (globalThis), damit er Hot-Reloads im Dev-Modus übersteht.
-// Ein Neustart des Servers setzt alle Daten auf die Seed-Daten zurück.
+// Der globale Mock-Speicher (DATA_SOURCE=mock) lebt im Prozess (globalThis), damit er Hot-Reloads
+// im Dev-Modus übersteht. Ein Neustart des Servers setzt alle Daten auf die Seed-Daten zurück.
+// Demo-Sandboxen («Live ausprobieren») haben je einen eigenen Speicher, siehe demo-sandbox.ts.
 const g = globalThis as unknown as { __hockeyMockDb?: MockDb };
 
-function db(): MockDb {
+function globalDb(): MockDb {
   if (!g.__hockeyMockDb) g.__hockeyMockDb = createMockDb();
   return g.__hockeyMockDb;
 }
@@ -38,8 +39,7 @@ function publicPlayer(p: MockPlayer): Player {
 }
 
 /** Alle Demo-Personen, zwischen denen man oben rechts wechseln kann */
-export function mockPeople(): { userId: string; label: string }[] {
-  const d = db();
+export function mockPeople(d: MockDb): { userId: string; label: string }[] {
   const people: { userId: string; label: string }[] = [];
   for (const c of d.coaches) {
     const team = d.teams.find((t) => t.id === c.teamId);
@@ -55,10 +55,28 @@ export function mockPeople(): { userId: string; label: string }[] {
 export class MockRepository implements Repository {
   readonly source = "mock" as const;
 
+  /**
+   * @param getDb  Speicher dieser Instanz (Standard: globaler Mock-Speicher)
+   * @param sandboxId  gesetzt, wenn es eine Demo-Sandbox ist (KI aus, Hinweisbanner)
+   */
+  constructor(
+    private readonly getDb: () => MockDb = globalDb,
+    readonly sandboxId: string | null = null,
+  ) {}
+
+  private db(): MockDb {
+    return this.getDb();
+  }
+
+  /** Personen für die Rollenwahl oben rechts */
+  people() {
+    return mockPeople(this.db());
+  }
+
   private async userId(): Promise<string> {
     const value = (await cookies()).get(VIEWER_COOKIE)?.value;
     if (!value) return MOCK_COACH_USER;
-    const d = db();
+    const d = this.db();
     const known =
       value.startsWith(NEWCOMER_PREFIX) ||
       d.users.some((u) => u.id === value) ||
@@ -67,7 +85,7 @@ export class MockRepository implements Repository {
   }
 
   private ensureUser(id: string, name?: string) {
-    const d = db();
+    const d = this.db();
     if (!d.users.some((u) => u.id === id)) d.users.push({ id, email: null, name: name ?? null });
   }
 
@@ -79,12 +97,12 @@ export class MockRepository implements Repository {
 
   async getCurrentUser() {
     const id = await this.userId();
-    const u = db().users.find((x) => x.id === id);
+    const u = this.db().users.find((x) => x.id === id);
     return u ? clone(u) : { id, email: null, name: null };
   }
 
   async getViewer(): Promise<Viewer | null> {
-    const d = db();
+    const d = this.db();
     const id = await this.userId();
     const coach = d.coaches.find((c) => c.userId === id);
     if (coach) {
@@ -106,12 +124,12 @@ export class MockRepository implements Repository {
   // ------------------------------------------------------------------ Teams
 
   async getTeam(teamId: string) {
-    const t = db().teams.find((x) => x.id === teamId);
+    const t = this.db().teams.find((x) => x.id === teamId);
     return t ? clone(t) : null;
   }
 
   async createTeam(input: { name: string; clubName: string; coachName: string }): Promise<Team> {
-    const d = db();
+    const d = this.db();
     const userId = await this.userId();
     if (await this.getViewer()) throw new Error("Du gehörst bereits zu einem Team.");
     const team: Team = {
@@ -130,12 +148,12 @@ export class MockRepository implements Repository {
   }
 
   async previewTeam(inviteCode: string) {
-    const t = db().teams.find((x) => x.inviteCode === normalizeCode(inviteCode));
+    const t = this.db().teams.find((x) => x.inviteCode === normalizeCode(inviteCode));
     return t ? { id: t.id, name: t.name, clubName: t.clubName } : null;
   }
 
   async joinTeam(inviteCode: string, input: { firstName: string; lastName: string; role: PlayerRole }) {
-    const d = db();
+    const d = this.db();
     const userId = await this.userId();
     const team = d.teams.find((x) => x.inviteCode === normalizeCode(inviteCode));
     if (!team) throw new Error("Diesen Teamcode gibt es nicht.");
@@ -166,11 +184,11 @@ export class MockRepository implements Repository {
   async getCoachInviteCode(teamId: string) {
     const v = await this.getViewer();
     if (v?.kind !== "coach" || v.teamId !== teamId) return null;
-    return db().coachCodes[teamId] ?? null;
+    return this.db().coachCodes[teamId] ?? null;
   }
 
   async joinTeamAsCoach(coachCode: string, displayName: string) {
-    const d = db();
+    const d = this.db();
     const userId = await this.userId();
     const teamId = Object.entries(d.coachCodes).find(([, c]) => c === normalizeCode(coachCode))?.[0];
     if (!teamId) throw new Error("Diesen Trainer-Code gibt es nicht.");
@@ -182,21 +200,21 @@ export class MockRepository implements Repository {
   }
 
   async listCoaches(teamId: string) {
-    return clone(db().coaches.filter((c) => c.teamId === teamId));
+    return clone(this.db().coaches.filter((c) => c.teamId === teamId));
   }
 
   async removeCoach(teamId: string, userId: string) {
     const v = await this.requireCoach(teamId);
     if (!v.isOwner) throw new Error("Nur wer das Team erstellt hat, kann Trainer entfernen.");
     if (userId === v.userId) throw new Error("Du kannst dich nicht selbst entfernen.");
-    const d = db();
+    const d = this.db();
     d.coaches = d.coaches.filter((c) => !(c.teamId === teamId && c.userId === userId));
   }
 
   // ------------------------------------------------------------------ Spieler
 
   async listPlayers(teamId: string) {
-    return db()
+    return this.db()
       .players.filter((p) => p.teamId === teamId && p.active)
       .map(publicPlayer);
   }
@@ -206,19 +224,19 @@ export class MockRepository implements Repository {
     input: { firstName: string; lastName: string; role: PlayerRole; jerseyNumber: number | null },
   ) {
     await this.requireCoach(teamId);
-    const d = db();
+    const d = this.db();
     d.players.push({ id: `p-${d.nextId++}`, teamId, userId: null, active: true, ...input });
   }
 
   async updatePlayer(playerId: string, patch: PlayerPatch) {
-    const p = db().players.find((x) => x.id === playerId);
+    const p = this.db().players.find((x) => x.id === playerId);
     if (!p) throw new Error("Spieler nicht gefunden.");
     await this.requireCoach(p.teamId);
     Object.assign(p, patch);
   }
 
   async removePlayer(playerId: string) {
-    const p = db().players.find((x) => x.id === playerId);
+    const p = this.db().players.find((x) => x.id === playerId);
     if (!p) throw new Error("Spieler nicht gefunden.");
     await this.requireCoach(p.teamId);
     p.active = false;
@@ -228,7 +246,7 @@ export class MockRepository implements Repository {
 
   async listTrainings(teamId: string, opts?: { from?: string; to?: string }) {
     return clone(
-      db()
+      this.db()
         .trainings.filter(
           (t) =>
             t.teamId === teamId && (!opts?.from || t.date >= opts.from) && (!opts?.to || t.date <= opts.to),
@@ -238,20 +256,20 @@ export class MockRepository implements Repository {
   }
 
   async getTraining(trainingId: string) {
-    const t = db().trainings.find((x) => x.id === trainingId);
+    const t = this.db().trainings.find((x) => x.id === trainingId);
     return t ? clone(t) : null;
   }
 
   async createTrainings(teamId: string, inputs: NewTraining[], seriesId: string | null = null) {
     await this.requireCoach(teamId);
-    const d = db();
+    const d = this.db();
     const created = inputs.map((input) => ({ id: `t-${d.nextId++}`, teamId, seriesId, ...input }));
     d.trainings.push(...created);
     return clone(created);
   }
 
   async deleteTraining(trainingId: string, opts?: { futureOfSeries?: boolean }) {
-    const d = db();
+    const d = this.db();
     const t = d.trainings.find((x) => x.id === trainingId);
     if (!t) throw new Error("Training nicht gefunden.");
     await this.requireCoach(t.teamId);
@@ -270,11 +288,11 @@ export class MockRepository implements Repository {
   // ------------------------------------------------------------------ Anmeldungen
 
   async listAttendance(trainingIds: string[]) {
-    return clone(db().attendance.filter((a) => trainingIds.includes(a.trainingId)));
+    return clone(this.db().attendance.filter((a) => trainingIds.includes(a.trainingId)));
   }
 
   async setAttendance(trainingId: string, playerId: string, status: AttendanceStatus) {
-    const d = db();
+    const d = this.db();
     const viewer = await this.getViewer();
     const training = d.trainings.find((t) => t.id === trainingId);
     if (!training || !viewer || viewer.teamId !== training.teamId) throw new Error("Training nicht gefunden.");
@@ -301,19 +319,19 @@ export class MockRepository implements Repository {
   async listExercises() {
     // Globale Übungen plus die eigenen des Teams (wie RLS in Supabase)
     const teamId = (await this.getViewer())?.teamId;
-    return clone(db().exercises.filter((e) => !e.teamId || e.teamId === teamId));
+    return clone(this.db().exercises.filter((e) => !e.teamId || e.teamId === teamId));
   }
 
   async createExercise(teamId: string, input: ExerciseInput) {
     await this.requireCoach(teamId);
-    const d = db();
+    const d = this.db();
     const exercise: Exercise = { ...clone(input), id: `team-${randomCode(8).toLowerCase()}`, teamId };
     d.exercises.push(exercise);
     return clone(exercise);
   }
 
   async deleteExercise(exerciseId: string) {
-    const d = db();
+    const d = this.db();
     const e = d.exercises.find((x) => x.id === exerciseId);
     if (!e?.teamId) throw new Error("Nur eigene Übungen deines Teams können gelöscht werden.");
     await this.requireCoach(e.teamId);
@@ -324,12 +342,12 @@ export class MockRepository implements Repository {
   }
 
   async getPlan(trainingId: string) {
-    const p = db().plans.find((x) => x.trainingId === trainingId);
+    const p = this.db().plans.find((x) => x.trainingId === trainingId);
     return p ? clone(p) : null;
   }
 
   async savePlan(plan: Omit<SavedPlan, "updatedAt">) {
-    const d = db();
+    const d = this.db();
     const t = d.trainings.find((x) => x.id === plan.trainingId);
     if (!t) throw new Error("Training nicht gefunden.");
     await this.requireCoach(t.teamId);
@@ -340,7 +358,7 @@ export class MockRepository implements Repository {
   async listTemplates(teamId: string) {
     await this.requireCoach(teamId);
     return clone(
-      db()
+      this.db()
         .templates.filter((t) => t.teamId === teamId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     );
@@ -348,7 +366,7 @@ export class MockRepository implements Repository {
 
   async createTemplate(teamId: string, input: Omit<PlanTemplate, "id" | "teamId" | "createdAt">) {
     await this.requireCoach(teamId);
-    const d = db();
+    const d = this.db();
     const template: PlanTemplate = {
       ...clone(input),
       id: `tpl-${d.nextId++}`,
@@ -360,7 +378,7 @@ export class MockRepository implements Repository {
   }
 
   async deleteTemplate(templateId: string) {
-    const d = db();
+    const d = this.db();
     const t = d.templates.find((x) => x.id === templateId);
     if (!t) return;
     await this.requireCoach(t.teamId);

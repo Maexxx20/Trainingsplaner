@@ -24,7 +24,7 @@ async function Stats({ searchParams }: { searchParams: Promise<Record<string, st
   await connection();
   const sp = await searchParams;
   const weeks = PERIODS.find((p) => String(p) === sp.wochen) ?? 8;
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") return <NotSignedIn need="coach" />;
 

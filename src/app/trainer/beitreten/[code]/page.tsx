@@ -20,7 +20,7 @@ export default function CoachJoinPage({ params }: PageProps<"/trainer/beitreten/
 async function CoachJoin({ params }: { params: Promise<{ code: string }> }) {
   await connection();
   const { code } = await params;
-  const repo = getRepository();
+  const repo = await getRepository();
   const user = await repo.getCurrentUser();
   if (!user) {
     return (

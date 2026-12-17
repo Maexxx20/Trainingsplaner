@@ -4,7 +4,9 @@ import { requestSiteUrl } from "@/lib/site-url";
 import { cookies } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getRepository, dataSource } from "@/lib/data";
+import { currentSandboxId, getRepository, dataSource } from "@/lib/data";
+import { DEMO_COOKIE, DEMO_COOKIE_OPTIONS, resetSandbox } from "@/lib/data/demo-sandbox";
+import { MOCK_COACH_USER } from "@/lib/data/mock-seed";
 import { NEWCOMER_PREFIX, VIEWER_COOKIE, resetMockDb } from "@/lib/data/mock-repository";
 import { FOCUS_OPTIONS } from "@/lib/labels";
 import { weeklyDates } from "@/lib/series";
@@ -29,13 +31,32 @@ function errorMessage(e: unknown): string {
 
 /** Demo-Modus: Rolle wechseln (Trainer oder ein bestimmter Spieler) */
 export async function setViewerAction(formData: FormData) {
-  if (dataSource() !== "mock") return;
+  if ((await getRepository()).source !== "mock") return;
   let value = String(formData.get("viewer") ?? "");
   if (value === "new") value = `${NEWCOMER_PREFIX}${randomCode(6).toLowerCase()}`;
-  (await cookies()).set(VIEWER_COOKIE, value, { path: "/", sameSite: "lax", httpOnly: true });
+  (await cookies()).set(VIEWER_COOKIE, value, DEMO_COOKIE_OPTIONS);
   const target = String(formData.get("redirectTo") ?? "");
   invalidate();
   if (target.startsWith("/")) redirect(target);
+}
+
+export async function resetSandboxAction() {
+  const id = await currentSandboxId();
+  if (!id) return;
+  resetSandbox(id);
+  (await cookies()).set(VIEWER_COOKIE, MOCK_COACH_USER, DEMO_COOKIE_OPTIONS);
+  invalidate();
+  redirect("/trainer");
+}
+
+export async function endDemoAction() {
+  const jar = await cookies();
+  const id = await currentSandboxId();
+  if (id) resetSandbox(id);
+  jar.delete(DEMO_COOKIE);
+  if (dataSource() !== "mock") jar.delete(VIEWER_COOKIE);
+  invalidate();
+  redirect("/");
 }
 
 export async function resetDemoAction() {
@@ -51,7 +72,7 @@ export async function setAttendanceAction(
 ): Promise<ActionResult> {
   try {
     if (status !== "yes" && status !== "no") throw new Error("Ungültiger Status.");
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (!viewer) throw new Error("Bitte zuerst anmelden.");
     await repo.setAttendance(trainingId, playerId, status);
@@ -67,7 +88,7 @@ export async function createTrainingAction(
   formData: FormData,
 ): Promise<ActionResult & { created?: number }> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur der Trainer kann Trainings erfassen.");
     const date = String(formData.get("date") ?? "");
@@ -106,7 +127,7 @@ export async function createTrainingAction(
 
 export async function deleteTrainingAction(trainingId: string, futureOfSeries: boolean): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur der Trainer kann Trainings löschen.");
     await repo.deleteTraining(trainingId, { futureOfSeries });
@@ -121,7 +142,7 @@ export async function deleteTrainingAction(trainingId: string, futureOfSeries: b
 
 export async function createTeamAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
     if (await repo.getViewer()) throw new Error("Du gehörst bereits zu einem Team.");
     const name = String(formData.get("teamName") ?? "").trim();
@@ -140,7 +161,7 @@ export async function createTeamAction(_prev: ActionResult | null, formData: For
 
 export async function joinTeamAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
     const role = String(formData.get("role") ?? "skater") as PlayerRole;
     if (role !== "skater" && role !== "goalie") throw new Error("Bitte Feldspieler oder Goalie wählen.");
@@ -162,7 +183,7 @@ export async function joinTeamAction(_prev: ActionResult | null, formData: FormD
 
 export async function joinAsCoachAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
     await repo.joinTeamAsCoach(String(formData.get("code") ?? ""), String(formData.get("displayName") ?? ""));
   } catch (e) {
@@ -173,7 +194,7 @@ export async function joinAsCoachAction(_prev: ActionResult | null, formData: Fo
 }
 
 async function requireCoach() {
-  const repo = getRepository();
+  const repo = await getRepository();
   const viewer = await repo.getViewer();
   if (viewer?.kind !== "coach") throw new Error("Nur Trainer dürfen das.");
   return { repo, viewer };
@@ -252,7 +273,7 @@ export interface SavePlanPayload {
 
 export async function savePlanAction(payload: SavePlanPayload): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur der Trainer kann Pläne speichern.");
     const training = await repo.getTraining(payload.trainingId);
@@ -284,7 +305,7 @@ export async function createTemplateAction(
   payload: TemplatePayload,
 ): Promise<{ ok: true; template: PlanTemplate } | { ok: false; error: string }> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Vorlagen speichern.");
     const name = String(payload.name ?? "").trim().slice(0, 60);
@@ -308,7 +329,7 @@ export async function createTemplateAction(
 
 export async function deleteTemplateAction(templateId: string): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Vorlagen löschen.");
     await repo.deleteTemplate(templateId);
@@ -324,7 +345,7 @@ export async function createExerciseAction(
   formData: FormData,
 ): Promise<ActionResult & { errors?: string[]; createdName?: string }> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Übungen hinzufügen.");
     const parsed = parseExerciseForm(formData);
@@ -339,7 +360,7 @@ export async function createExerciseAction(
 
 export async function deleteExerciseAction(exerciseId: string): Promise<ActionResult> {
   try {
-    const repo = getRepository();
+    const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Übungen löschen.");
     await repo.deleteExercise(exerciseId);
