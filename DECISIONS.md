@@ -262,3 +262,12 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Abmelden:** Spieler schalten Erinnerungen unter «Konto» aus (`players.reminders_enabled`). Jede Mail enthält den Hinweis und einen `List-Unsubscribe`-Kopf auf `/konto`.
 - **Trainer-Vorschau:** Auf der Trainingsseite (bei offener Anmeldung und fehlenden Antworten) zeigt «E-Mail-Erinnerung (Vorschau)» den genauen Text.
 - Demo-Spieler haben erfundene Adressen `vorname.nachname@demo.local` (werden nie zugestellt).
+
+## Extra 2 – Mehrsprachigkeit vorbereitet
+
+- **Eigene kleine Lösung statt Bibliothek:** `src/i18n/` mit Wörterbüchern als TypeScript-Objekte (`messages/de.ts`, `messages/fr.ts`). Vorteil: Tippfehler in Schlüsseln fallen beim Typecheck auf, keine zusätzliche Abhängigkeit, funktioniert mit Server Components. Wechsel auf `next-intl` bleibt später einfach, weil die Struktur gleich ist.
+- **Deutsch ist Referenz und vollständig**, Französisch ist `DeepPartial`: fehlende Schlüssel fallen automatisch auf Deutsch zurück. Ein Test prüft, dass Französisch keine Schlüssel hat, die es im Deutschen nicht gibt, und misst die Abdeckung.
+- **Was übersetzt ist:** Navigation, Demo-Banner, Fusszeile, An-/Abmelde-Begriffe, Fokus/Rollen. Die Seiteninhalte sind noch fest auf Deutsch; beim Umstellen einer Seite werden ihre Texte nach `de.ts` verschoben. Die bestehenden Beschriftungen (`FOCUS_LABELS` usw.) kommen bereits aus dem Wörterbuch.
+- **Sprachwahl per Cookie** `sprache`, umschaltbar in der Fusszeile («Français (bêta)» mit Hinweis, dass die meisten Seiten noch Deutsch sind). Keine Sprach-URLs (`/fr/...`), weil das alle Routen ändern würde; für SEO der Landingpage später sinnvoll (NEXT_STEPS).
+- **`lang`-Attribut:** Das `<html>` bleibt `de-CH` (statische Hülle wegen Partial Prerendering); Kopf- und Fusszeile tragen das `lang` der gewählten Sprache, damit Screenreader richtig vorlesen.
+- Die französischen Texte sind ein Entwurf und müssen von einer französischsprachigen Person geprüft werden.

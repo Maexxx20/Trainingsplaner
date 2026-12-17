@@ -1,14 +1,9 @@
 import type { ExerciseCategory, Focus, IceArea, PlayerRole } from "./types";
+import { de } from "@/i18n/messages/de";
 
-export const FOCUS_LABELS: Record<Focus, string> = {
-  passing: "Passspiel",
-  buildup: "Spielaufbau",
-  shooting: "Abschluss",
-  special_teams: "Powerplay/Boxplay",
-  skating: "Skating",
-  goalie: "Goalie-lastig",
-  mixed: "Gemischt",
-};
+// Deutsche Beschriftungen kommen aus dem Wörterbuch (src/i18n/messages/de.ts).
+
+export const FOCUS_LABELS: Record<Focus, string> = de.labels.focus;
 
 export const FOCUS_OPTIONS: Focus[] = [
   "mixed",
@@ -20,29 +15,12 @@ export const FOCUS_OPTIONS: Focus[] = [
   "goalie",
 ];
 
-export const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
-  warmup: "Aufwärmen",
-  main: "Hauptteil",
-  game: "Spielform",
-  cooldown: "Abschluss/Cooldown",
-};
+export const CATEGORY_LABELS: Record<ExerciseCategory, string> = de.labels.category;
 
 export const CATEGORY_OPTIONS: ExerciseCategory[] = ["warmup", "main", "game", "cooldown"];
 
-export const AREA_LABELS: Record<IceArea, string> = {
-  full: "Ganzes Feld",
-  half: "Halbes Feld",
-  third: "Drittel",
-  zone: "Zone",
-};
+export const AREA_LABELS: Record<IceArea, string> = de.labels.area;
 
-export const ROLE_LABELS: Record<PlayerRole, string> = {
-  skater: "Feldspieler",
-  goalie: "Goalie",
-};
+export const ROLE_LABELS: Record<PlayerRole, string> = de.labels.role;
 
-export const INTENSITY_LABELS: Record<1 | 2 | 3, string> = {
-  1: "locker",
-  2: "mittel",
-  3: "hoch",
-};
+export const INTENSITY_LABELS: Record<1 | 2 | 3, string> = de.labels.intensity;

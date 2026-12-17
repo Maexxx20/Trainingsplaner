@@ -1,5 +1,6 @@
 "use server";
 
+import { isLocale, LOCALE_COOKIE } from "@/i18n/config";
 import { requestSiteUrl } from "@/lib/site-url";
 import { cookies } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
@@ -519,5 +520,13 @@ export async function setRemindersAction(formData: FormData): Promise<void> {
   const repo = await getRepository();
   if (!(await repo.getCurrentUser())) return;
   await repo.setMyReminders(String(formData.get("enabled")) === "true");
+  invalidate();
+}
+
+/** Sprache wählen (Extra 2). Deutsch ist vollständig, Französisch erst als Struktur. */
+export async function setLocaleAction(formData: FormData): Promise<void> {
+  const value = String(formData.get("locale") ?? "");
+  if (!isLocale(value)) return;
+  (await cookies()).set(LOCALE_COOKIE, value, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
   invalidate();
 }
