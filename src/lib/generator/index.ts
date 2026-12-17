@@ -9,8 +9,8 @@ export const ruleBasedGenerator: PlanGenerator = {
 };
 
 /**
- * Alle verfügbaren Generatoren. Eine KI-Variante (z. B. "claude") würde hier ergänzt,
- * sobald sie umgesetzt ist. Siehe DECISIONS.md, Abschnitt "KI-Generator".
+ * Generatoren, die im Browser laufen. Die KI-Variante ("claude", src/lib/generator/claude.ts)
+ * läuft nur auf dem Server über /api/plan-vorschlag, weil sie den API-Key braucht.
  */
 export const generators: Record<string, PlanGenerator> = {
   [ruleBasedGenerator.id]: ruleBasedGenerator,

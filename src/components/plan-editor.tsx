@@ -24,12 +24,16 @@ interface Props {
   registrationOpen: boolean;
   exercises: Exercise[];
   savedPlan: SavedPlan | null;
+  /** Ist die KI-Variante eingerichtet (ANTHROPIC_API_KEY auf dem Server gesetzt)? */
+  aiEnabled?: boolean;
 }
 
 interface EditorPlan {
   items: PlanItem[];
   seed: number | null;
   warnings: string[];
+  generator: string;
+  summary?: string;
 }
 
 function restore(saved: SavedPlan | null, exercises: Exercise[]): EditorPlan | null {
@@ -42,6 +46,7 @@ function restore(saved: SavedPlan | null, exercises: Exercise[]): EditorPlan | n
   return {
     items: withStartMinutes(items),
     seed: saved.seed,
+    generator: saved.generator,
     warnings: missing ? [`${missing} gespeicherte Übung(en) gibt es nicht mehr.`] : [],
   };
 }
@@ -52,7 +57,7 @@ function clock(start: string, plusMinutes: number): string {
   return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
-export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan }: Props) {
+export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false }: Props) {
   const [fieldPlayers, setFieldPlayers] = useState(savedPlan?.fieldPlayers ?? counts.skaters);
   const [goalies, setGoalies] = useState(savedPlan?.goalies ?? counts.goalies);
   const [iceTime, setIceTime] = useState(savedPlan?.iceTimeMinutes ?? training.iceTimeMinutes);
@@ -65,6 +70,8 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
   const [saveError, setSaveError] = useState<string | null>(null);
   const [benchView, setBenchView] = useState(false);
   const [saving, startSaving] = useTransition();
+  const [note, setNote] = useState("");
+  const [thinking, setThinking] = useState(false);
 
   const markDirty = () => setSaveState((s) => (s === "saved" ? "dirty" : s));
   const changeFieldPlayers = (v: number) => (setFieldPlayers(v), markDirty());
@@ -79,7 +86,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
   );
 
   const update = (items: PlanItem[], extra?: Partial<EditorPlan>) => {
-    setPlan((p) => (p ? { ...p, ...extra, items } : { items, seed: null, warnings: [], ...extra }));
+    setPlan((p) => (p ? { ...p, ...extra, items } : { items, seed: null, warnings: [], generator: "manual", ...extra }));
     setSaveState("dirty");
     setNotice(null);
   };
@@ -100,8 +107,52 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
       setError(result.error);
       return;
     }
-    setPlan({ items: result.plan.items, seed: result.plan.seed, warnings: result.plan.warnings });
+    setPlan({ items: result.plan.items, seed: result.plan.seed, warnings: result.plan.warnings, generator: getGenerator().id });
     setSaveState("dirty");
+  };
+
+  /** KI-Vorschlag über die serverseitige Route. Fällt dort bei Problemen auf den Regel-Generator zurück. */
+  const suggest = async () => {
+    setError(null);
+    setSwapIndex(null);
+    setNotice(null);
+    setThinking(true);
+    try {
+      const res = await fetch("/api/plan-vorschlag", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trainingId: training.id, fieldPlayers, goalies, iceTimeMinutes: iceTime, focus, note }),
+      });
+      const data = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        items?: { exerciseId: string; durationMinutes: number }[];
+        seed?: number;
+        warnings?: string[];
+        generator?: string;
+        summary?: string;
+      };
+      if (!data.ok || !data.items) {
+        setError(data.error ?? "Der Vorschlag konnte nicht erstellt werden.");
+        return;
+      }
+      const byId = new Map(exercises.map((e) => [e.id, e]));
+      const items = data.items
+        .map((i) => ({ exercise: byId.get(i.exerciseId), durationMinutes: i.durationMinutes }))
+        .filter((i): i is { exercise: Exercise; durationMinutes: number } => !!i.exercise);
+      setPlan({
+        items: withStartMinutes(items),
+        seed: data.seed ?? null,
+        warnings: data.warnings ?? [],
+        generator: data.generator ?? "rule-based",
+        summary: data.summary,
+      });
+      setSaveState("dirty");
+    } catch {
+      setError("Keine Verbindung. Bitte nochmals versuchen oder den Plan regelbasiert erstellen.");
+    } finally {
+      setThinking(false);
+    }
   };
 
   const save = () => {
@@ -115,7 +166,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
         fieldPlayers,
         goalies,
         seed: plan.seed,
-        generator: getGenerator().id,
+        generator: plan.generator,
         items: plan.items.map((i) => ({
           exerciseId: i.exercise.id,
           startMinute: i.startMinute,
@@ -168,10 +219,28 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
             </button>
           </p>
         )}
+        {aiEnabled && (
+          <div>
+            <label className="label" htmlFor="ai-note">Notiz für den KI-Vorschlag (optional)</label>
+            <textarea
+              id="ai-note"
+              className="input min-h-[4.5rem]"
+              maxLength={300}
+              placeholder="z. B. Wir haben am Wochenende einen Match, eher locker"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-primary" onClick={generate}>
+          <button type="button" className="btn-primary" onClick={generate} disabled={thinking}>
             {plan ? "↻ Neu generieren" : "Plan erstellen"}
           </button>
+          {aiEnabled && (
+            <button type="button" className="btn-secondary" onClick={suggest} disabled={thinking} aria-busy={thinking}>
+              {thinking ? "KI denkt nach …" : "✨ KI-Vorschlag"}
+            </button>
+          )}
         </div>
         {error && (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -217,6 +286,12 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
 
           {saveError && <p role="alert" className="no-print text-sm text-rose-700">{saveError}</p>}
           {notice && <p className="no-print text-sm text-amber-700">{notice}</p>}
+
+          {plan.generator === "claude" && plan.summary && !benchView && (
+            <p className="no-print rounded-xl border border-ice-200 bg-ice-50 px-4 py-3 text-sm text-ice-700">
+              <span className="font-semibold">KI-Vorschlag:</span> {plan.summary}
+            </p>
+          )}
 
           {(plan.warnings.length > 0 || issues.length > 0) && !benchView && (
             <ul className="no-print space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

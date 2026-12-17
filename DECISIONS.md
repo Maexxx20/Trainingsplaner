@@ -46,7 +46,7 @@ Code: `src/lib/generator/generate-plan.ts` (reine Funktionen), Tests: `generate-
 - **Bearbeiten:** `replacementOptions`, `replaceItem`, `moveItem`, `adjustDuration` und `validatePlan` sind ebenfalls reine Funktionen. Beim Tauschen behält die neue Übung möglichst die alte Dauer, die anderen gleichen aus. Manuelles Verschieben ist frei erlaubt, `validatePlan` zeigt dann Hinweise (z. B. "Training beginnt nicht mit dem Aufwärmen") statt es zu verbieten.
 - Der Generator läuft im Browser (die Übungen werden mitgeschickt). Das macht "Neu generieren" und Tauschen sofort, ohne Server-Roundtrip. Gespeichert wird über eine Server Action, die Summe und Übungs-IDs nochmals prüft.
 
-### KI-Generator (Schnittstelle, noch nicht umgesetzt)
+### KI-Generator (Schnittstelle; umgesetzt in Teil 2 / Phase 3)
 
 `src/lib/generator/types.ts` definiert:
 
@@ -126,3 +126,17 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Eine Person gehört zu einem Team.** Ist jemand Trainer und Spieler, gilt die Trainerrolle. Mehrere Teams pro Person sind ein nächster Schritt (Team-Umschalter).
 - **Demo-Modus:** Oben rechts gibt es jetzt "Neue Person (ohne Team)". Damit lässt sich das ganze Onboarding ohne Zugangsdaten durchspielen. Das Demo-Team hat den Code `EHC4DM` und schon eine Assistenztrainerin.
 - **Getestet:** `supabase/tests/onboarding.test.sql` (22 pgTAP-Tests), dazu im Browser auf 375 px Breite im Demo-Modus und mit lokaler Supabase inkl. echtem Magic Link über Mailpit: Team erstellen, Serie anlegen, Spieler tritt per Link bei und meldet sich an, zweiter Trainer tritt bei, Spieler entfernen.
+
+## Phase 3 – KI-Generator
+
+- **Wo:** `src/lib/generator/claude.ts` (Logik, ohne Key), `src/lib/ai.ts` (liest `ANTHROPIC_API_KEY`, nur Server) und die Route `POST /api/plan-vorschlag`. Die Route prüft wie alle Aktionen, dass ein Trainer des eigenen Teams fragt. Der Key steht nur in der Umgebung, nie im Browser, nie im Repo. `.env.example` hat einen leeren Platzhalter.
+- **Ohne Key** ist der Knopf "KI-Vorschlag" ausgeblendet; die App läuft wie bisher. Ruft trotzdem jemand die Route auf, kommt ein regelbasierter Plan mit Hinweis.
+- **Modell:** `claude-opus-5-5` (aktuelles Standardmodell), änderbar über `ANTHROPIC_MODEL`. `effort: low`, weil die Aufgabe klein ist und der Trainer an der Bande nicht lange warten soll. Zeitlimit 30 Sekunden, ein automatischer Wiederholversuch.
+- **Antwortformat:** Structured Outputs mit JSON-Schema (`items: [{exerciseId, durationMinutes}]`, `summary`). Die Begründung pro Übung habe ich weggelassen, eine kurze Gesamtbegründung reicht und wird über dem Plan angezeigt.
+- **Nur eigene Übungen:** Der Prompt enthält nur Übungen, die zur Anzahl Spieler und Goalies passen, jeweils mit ID. Eine unbekannte ID macht die Antwort ungültig.
+- **Prüfung:** Jede Antwort läuft durch `validatePlan` (Aufwärmen zuerst, Spielform/Cooldown am Schluss, keine Doppelungen und keine ähnlichen Übungen, Spieler- und Goalie-Zahl, Dauer je Übung, Minuten-Summe, nie drei intensive Übungen hintereinander). **Eine Ausnahme:** Stimmt nur die Minuten-Summe nicht oder liegt eine Dauer ausserhalb der Spanne, passe ich die Minuten mit `fitDurations` an (Übungen und Reihenfolge bleiben) und zeige einen Hinweis. Sprachmodelle verrechnen sich bei Summen gern; dafür den ganzen Vorschlag wegzuwerfen, wäre schade.
+- **Rückfall:** Bei Netzwerkfehler, Zeitüberschreitung, API-Fehler, Ablehnung, abgeschnittener oder ungültiger Antwort erstellt die Route sofort einen regelbasierten Plan. Der Trainer sieht oben "KI-Vorschlag nicht verwendet: Grund". Gespeichert wird beim Plan, welcher Generator ihn wirklich erstellt hat (`claude`, `rule-based` oder `manual`).
+- **Freitext:** Feld "Notiz für den KI-Vorschlag", höchstens 300 Zeichen. Spitze Klammern werden entfernt, und der Systemprompt sagt, dass die Notiz die Regeln nicht ändern kann. Selbst wenn, fängt die Prüfung jeden regelwidrigen Plan ab.
+- **Server-seitiger Modell-Fallback** der API (`fallbacks: "default"`, Beta-Header `server-side-fallback-2026-07-01`) ist eingeschaltet: Lehnt das Modell eine Anfrage fälschlich ab, versucht die API es mit einem anderen Modell, bevor die App auf die Regeln zurückfällt. Abschalten: die zwei Zeilen in `claude.ts` entfernen.
+- **Tests:** `src/lib/generator/claude.test.ts` (19 Tests) und `src/app/api/plan-vorschlag/route.test.ts` (5 Tests) mit gemocktem Client bzw. gemocktem SDK. `fetch` ist in diesen Tests gesperrt, ein echter Aufruf würde sie also scheitern lassen. Abgedeckt: gültige Antwort, Minuten-Korrektur, API-Fehler, keine Verbindung, Zeitüberschreitung, kein JSON, falsches Format, erfundene Übung, doppelte Übung, Goalie-Übung ohne Goalie, falsche Reihenfolge, Ablehnung, abgeschnittene Antwort, fehlender Key, fremdes Training, Spieler statt Trainer.
+- **Im Browser geprüft** (375 px) mit einem lokalen Fake-Server statt der echten API (`ANTHROPIC_BASE_URL`): Vorschlag erscheinen, speichern, Rückfall bei Fehler 500 und bei ungültiger Antwort, Key taucht nicht im HTML auf. **Nicht geprüft:** ein Aufruf der echten Claude API (kein Key vorhanden) und damit die tatsächliche Qualität der Vorschläge.

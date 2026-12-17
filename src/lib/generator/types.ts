@@ -8,6 +8,8 @@ export interface GeneratorInput {
   exercises: Exercise[];
   /** Gleicher Seed + gleiche Eingaben = gleicher Plan. Ohne Seed wird zufällig einer gewählt. */
   seed?: number;
+  /** Freitext des Trainers (nur für die KI-Variante relevant), z. B. "Match am Wochenende, eher locker" */
+  note?: string;
 }
 
 export interface PlanItem {
@@ -27,6 +29,12 @@ export interface GeneratedPlan {
   goalies: number;
   /** Hinweise, die den Plan nicht verhindern, aber den Trainer interessieren */
   warnings: string[];
+  /** Welcher Generator den Plan tatsächlich erstellt hat ("rule-based" oder "claude") */
+  generator?: string;
+  /** Kurze Begründung der KI (nur bei generator = "claude") */
+  summary?: string;
+  /** Gesetzt, wenn die KI-Variante auf den regelbasierten Generator zurückgefallen ist */
+  fallbackReason?: string;
 }
 
 export type GeneratorErrorCode =

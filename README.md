@@ -102,6 +102,18 @@ npx supabase test db
 
 Erwartete Ausgabe am Schluss: `Result: PASS`. Die Tests laufen in einer Transaktion und hinterlassen keine Daten.
 
+## KI-Vorschlag (optional)
+
+Mit einem Anthropic-API-Key schlägt die App Pläne über die Claude API vor. Der Trainer kann dazu eine kurze Notiz mitgeben ("Match am Wochenende, eher locker").
+
+```bash
+# in .env.local (wird nicht eingecheckt)
+ANTHROPIC_API_KEY=dein-key      # Key aus der Claude Console
+# ANTHROPIC_MODEL=claude-opus-5-5   # optional
+```
+
+Ohne Key ist der Knopf ausgeblendet. Die KI wählt nur Übungen aus der eigenen Sammlung, jede Antwort wird mit den Planregeln geprüft. Ist sie ungültig oder antwortet die KI nicht, erstellt die App automatisch einen regelbasierten Plan. Die Tests (`npm test`) machen keine echten API-Aufrufe.
+
 ## Weitere Dokumente
 
 - `DECISIONS.md` – getroffene Entscheidungen und Annahmen

@@ -7,6 +7,7 @@ import { summarizeAttendance } from "@/lib/attendance";
 import { formatDateShort, isRegistrationOpen } from "@/lib/time";
 import { NotSignedIn } from "@/components/not-signed-in";
 import { PlanEditor } from "@/components/plan-editor";
+import { aiAvailable } from "@/lib/ai";
 
 export const metadata = { title: "Trainingsplan – Eistraining" };
 
@@ -51,6 +52,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         registrationOpen={isRegistrationOpen(training, new Date(), tz)}
         exercises={exercises}
         savedPlan={savedPlan}
+        aiEnabled={aiAvailable()}
       />
     </div>
   );
