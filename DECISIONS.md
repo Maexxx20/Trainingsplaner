@@ -65,3 +65,12 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 3. Antwort als strukturiertes JSON (Tool Use / JSON-Schema): `[{ exerciseId, durationMinutes, reason }]`.
 4. Die Antwort wird **immer** mit `validatePlan` geprüft und die Dauern mit `fitDurations` korrigiert. Ist sie ungültig, fällt die App auf `ruleBasedGenerator` zurück. Die Regeln bleiben damit an einer Stelle.
 5. Mehrwert der KI: Begründungen pro Übung, Berücksichtigung von Freitext ("letztes Spiel viele Gegentore in Unterzahl"), Saisonplanung über mehrere Trainings.
+
+## Phase 4 – An- und Abmeldung
+
+- **Demo-Rollen statt Login im Mock-Modus:** Oben rechts wählt man "Trainer" oder einen Spieler (Cookie `demo_viewer`). Im Supabase-Modus gibt es stattdessen eine echte Anmeldung (E-Mail + Passwort, `/login`).
+- **Spieleransicht** (`/trainings`): kommende Trainings mit zwei grossen Knöpfen (Anmelden/Abmelden). Nach dem Anmeldeschluss werden die Knöpfe durch einen Statustext ersetzt. Die Sperre gilt zusätzlich auf dem Server (Mock-Repository und RLS in Supabase).
+- **Trainersicht** (`/trainer/trainings/[id]`): grosser Zähler "X Feldspieler, Y Goalies angemeldet", Listen für angemeldet / noch nicht gemeldet / abgemeldet. "Live" heisst hier: Die Seite lädt sich alle 15 Sekunden neu, solange sie sichtbar ist. Supabase Realtime wäre der nächste Schritt, ist für ein MVP aber unnötig.
+- **Trainer darf korrigieren:** Unter "Anmeldungen von Hand korrigieren" kann der Trainer jeden Spieler an- oder abmelden, auch nach dem Anmeldeschluss.
+- Vergangene Trainings (bis 14 Tage zurück) erscheinen in einer kompakten Liste. Ein Training gilt als vergangen, wenn Beginn + Eiszeit vorbei sind.
+- Der Mock speichert im Server-Prozess. Ein Neustart von `npm run dev` setzt die Demo-Daten zurück. Die Demo-Trainings liegen relativ zu "heute", damit immer eines kurz vor Beginn (gesperrt) und mehrere offene da sind.

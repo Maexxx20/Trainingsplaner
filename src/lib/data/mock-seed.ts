@@ -146,6 +146,19 @@ export function createMockDb(now: Date = new Date()): MockDb {
     });
   });
 
+  // Für die Demo: Bei gut besuchten Trainings ist mindestens ein Goalie angemeldet.
+  for (const t of trainings) {
+    if (responseRate[t.id] < 0.5) continue;
+    const goalieYes = attendance.some(
+      (a) => a.trainingId === t.id && a.status === "yes" && players.find((p) => p.id === a.playerId)?.role === "goalie",
+    );
+    if (goalieYes) continue;
+    const goalie = players.find((p) => p.role === "goalie")!;
+    const existing = attendance.find((a) => a.trainingId === t.id && a.playerId === goalie.id);
+    if (existing) existing.status = "yes";
+    else attendance.push({ trainingId: t.id, playerId: goalie.id, status: "yes", updatedAt: now.toISOString() });
+  }
+
   return {
     team,
     coach: { userId: "coach-demo", name: "Trainer Demo" },
