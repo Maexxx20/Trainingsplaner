@@ -132,7 +132,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
   return (
     <div className="space-y-6">
       {/* Eingaben */}
-      <section className="no-print card space-y-4 p-4 sm:p-5">
+      <section className={`no-print card space-y-4 p-4 sm:p-5 ${benchView ? "hidden" : ""}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold">Einstellungen</h2>
           <p className="text-sm text-slate-500">

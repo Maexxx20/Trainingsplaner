@@ -82,3 +82,23 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Bearbeiten:** ↑/↓ verschiebt, −/+ ändert die Dauer um eine Minute (die anderen gleichen aus), "Übung tauschen" zeigt passende Alternativen (Fokus-Übungen zuerst). Hinweise erscheinen, wenn der Plan durch Bearbeiten eine Regel verletzt.
 - **Bandenansicht:** blendet alle Bedienelemente aus und vergrössert die Schrift, gedacht fürs Handy an der Bande. **Drucken** nutzt `window.print()` mit eigenem Druck-CSS (Navigation und Knöpfe werden ausgeblendet, Karten nicht über Seiten umbrochen).
 - Speichern überschreibt den bisherigen Plan des Trainings. Die Server Action prüft Rolle, Summe der Minuten und Übungs-IDs.
+
+## Phase 6 – Abschluss
+
+- Build, Lint, TypeScript und alle Unit-Tests sind grün. Im Mock-Modus habe ich die App mit einem Headless-Browser durchgeklickt (Desktop und Handy-Breite): Rollenwechsel, Training erfassen, Anmelden/Abmelden, Sperre nach Anmeldeschluss, Plan erstellen, neu generieren, Fehlermeldung bei 0 Spielern, 4 Spieler/0 Goalies/30 Min., verschieben, speichern, neu laden, Druckansicht, 404.
+- **Supabase nicht live getestet:** Es gab keine Zugangsdaten. Der Code ist gegen Schema und Typen geschrieben; das ist der erste Punkt in `NEXT_STEPS.md`.
+- Startseite erklärt die App kurz. Login (`/login`) und Session-Erneuerung (`src/proxy.ts`) sind nur im Supabase-Modus aktiv.
+
+## Annahmen zum Prüfen
+
+1. Anmeldeschluss 2 Std. gilt für Spieler; der **Trainer darf danach noch ändern**.
+2. Ein Team hat **einen** Trainer.
+3. **Ein Plan pro Training**, Speichern überschreibt.
+4. Der Plan richtet sich nach den angemeldeten Zahlen, der Trainer darf sie aber **überschreiben**.
+5. **Cooldown ab 50 Minuten** Eiszeit; darunter endet das Training mit der Spielform.
+6. Fokus-Anteil im Hauptteil: erste Übung immer, danach **75 %**.
+7. Eiszeit zwischen **15 und 180 Minuten**.
+8. Spieleranzahl einer Übung = Feldspieler; Goalies separat und "mindestens".
+9. Zeitzone **Europe/Zurich** als Standard pro Team.
+10. Die Spieler- und Übungsnamen im Mock sind erfunden ("EHC Demo").
+11. Das Repository liegt nur lokal (bzw. als Archiv), weil ich aus dieser Umgebung kein neues GitHub-Repository anlegen durfte.
