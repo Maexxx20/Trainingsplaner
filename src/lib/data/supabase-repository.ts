@@ -98,6 +98,8 @@ const mapExercise = (r: any): Exercise => ({
 const FRIENDLY: Record<string, string> = {
   "42501": "Dafür fehlen dir die Rechte.",
   P0002: "Diesen Code gibt es nicht.",
+  P0429: "Zu viele Versuche. Bitte in ein paar Minuten nochmals.",
+  "23514": "Eine Eingabe ist zu lang oder ungültig.",
 };
 
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
@@ -189,7 +191,7 @@ export class SupabaseRepository implements Repository {
 
   async joinTeam(inviteCode: string, input: { firstName: string; lastName: string; role: PlayerRole }) {
     const sb = await this.client();
-    check(
+    const team = check(
       await sb.rpc("join_team", {
         p_code: inviteCode,
         p_first_name: input.firstName,
@@ -197,6 +199,7 @@ export class SupabaseRepository implements Repository {
         p_role: input.role,
       }),
     );
+    if (!team) throw new Error("Diesen Teamcode gibt es nicht.");
   }
 
   async getCoachInviteCode(teamId: string) {
@@ -207,7 +210,8 @@ export class SupabaseRepository implements Repository {
 
   async joinTeamAsCoach(coachCode: string, displayName: string) {
     const sb = await this.client();
-    check(await sb.rpc("join_team_as_coach", { p_code: coachCode, p_display_name: displayName }));
+    const team = check(await sb.rpc("join_team_as_coach", { p_code: coachCode, p_display_name: displayName }));
+    if (!team) throw new Error("Diesen Trainer-Code gibt es nicht.");
   }
 
   async listCoaches(teamId: string): Promise<Coach[]> {
@@ -260,6 +264,25 @@ export class SupabaseRepository implements Repository {
     const contacts = players.flatMap((p, i) => (p.email && inserted[i] ? [{ player_id: inserted[i].id, email: p.email }] : []));
     if (contacts.length) check(await sb.from("player_contacts").insert(contacts));
     return inserted.length;
+  }
+
+  async exportMyData() {
+    const sb = await this.client();
+    const data = check(await sb.rpc("export_my_data"));
+    if (!data) throw new Error("Bitte zuerst anmelden.");
+    return data;
+  }
+
+  async deleteMyAccount() {
+    const sb = await this.client();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const r = check(await sb.rpc("delete_my_account")) as any;
+    await sb.auth.signOut().catch(() => {});
+    return {
+      deletedTeams: r?.deleted_teams ?? 0,
+      transferredTeams: r?.transferred_teams ?? 0,
+      deletedPlayerEntries: r?.deleted_player_entries ?? 0,
+    };
   }
 
   async getTeamSubscription(teamId: string): Promise<Subscription | null> {

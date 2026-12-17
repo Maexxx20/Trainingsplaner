@@ -40,6 +40,7 @@ const post = async (b: unknown) => {
 beforeEach(() => {
   vi.resetModules();
   create.mockReset();
+  (globalThis as { __rateLimits?: Map<string, number[]> }).__rateLimits?.clear();
   viewer.current = { kind: "coach", teamId: "t1" };
   vi.stubGlobal("fetch", () => {
     throw new Error("Echte Netzwerkaufrufe sind in Tests verboten");
@@ -115,5 +116,13 @@ describe("POST /api/plan-vorschlag", () => {
     } finally {
       subscription.current = { plan: "pro", status: "active", currentPeriodEnd: null };
     }
+  });
+  it("begrenzt KI-Vorschläge pro Konto (Rate-Limit, 429)", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    viewer.current = { kind: "coach", teamId: "t1", userId: "rate-limit-test" } as typeof viewer.current;
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await post(body)).status);
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
   });
 });

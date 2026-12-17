@@ -17,16 +17,19 @@ export async function SiteHeader() {
           { href: "/trainer/team", label: "Team" },
           { href: "/trainer/statistik", label: "Statistik" },
           { href: "/uebungen", label: "Übungen" },
+          { href: "/konto", label: "Konto" },
         ]
       : viewer?.kind === "player"
         ? [
             { href: "/trainings", label: "Meine Trainings" },
             { href: "/uebungen", label: "Übungen" },
+            { href: "/konto", label: "Konto" },
           ]
         : user
           ? [
               { href: "/start", label: "Loslegen" },
               { href: "/uebungen", label: "Übungen" },
+              { href: "/konto", label: "Konto" },
             ]
           : [{ href: "/uebungen", label: "Übungen" }];
 

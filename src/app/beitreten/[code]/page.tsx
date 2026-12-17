@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getRepository } from "@/lib/data";
+import { RATE_LIMITS, hit, rateLimitMessage } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 import { JoinTeamForm } from "@/components/onboarding-forms";
 import { LoginForm } from "@/components/login-form";
 
@@ -21,7 +23,17 @@ async function Join({ params }: { params: Promise<{ code: string }> }) {
   await connection();
   const { code } = await params;
   const repo = await getRepository();
-  const team = await repo.previewTeam(decodeURIComponent(code));
+  // Schutz vor Durchprobieren von Teamcodes
+  const limit = hit("teamCode", await clientIp(), RATE_LIMITS.teamCode);
+  if (!limit.ok) {
+    return (
+      <div className="card space-y-3 p-6 text-center" role="alert">
+        <h1 className="text-xl font-bold">Kurze Pause</h1>
+        <p className="text-sm text-slate-600">{rateLimitMessage(limit)}</p>
+      </div>
+    );
+  }
+  const team = code.length <= 40 ? await repo.previewTeam(decodeURIComponent(code)) : null;
   if (!team) {
     return (
       <div className="card space-y-3 p-6 text-center">

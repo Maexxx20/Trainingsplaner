@@ -67,8 +67,8 @@ select lives_ok($$ select join_team((select invite_code from codes), 'Pia', 'Puc
   'Erneuter Beitritt erzeugt kein Duplikat');
 select is((select count(*) from players where user_id = 'c0000000-0000-0000-0000-000000000003'), 1::bigint,
   'Nur ein Spielereintrag');
-select throws_ok($$ select join_team_as_coach((select invite_code from codes), 'Pia') $$,
-  'P0002', null, 'Spielercode taugt nicht als Trainer-Code');
+select ok(join_team_as_coach((select invite_code from codes), 'Pia') is null,
+  'Spielercode taugt nicht als Trainer-Code (kein Team, seit Phase 6 null statt Fehler)');
 
 -- ---------------------------------------------------------------- Zweiter Trainer
 select pg_temp.login('c0000000-0000-0000-0000-000000000002');

@@ -268,6 +268,98 @@ export class MockRepository implements Repository {
     return players.length;
   }
 
+  async exportMyData() {
+    const d = this.db();
+    const userId = await this.userId();
+    const user = d.users.find((u) => u.id === userId) ?? { id: userId, email: null, name: null };
+    const asPlayer = d.players
+      .filter((p) => p.userId === userId)
+      .map((p) => ({
+        team: d.teams.find((t) => t.id === p.teamId)?.name,
+        first_name: p.firstName,
+        last_name: p.lastName,
+        role: p.role,
+        jersey_number: p.jerseyNumber,
+        active: p.active,
+        attendance: d.attendance
+          .filter((a) => a.playerId === p.id)
+          .map((a) => ({ training_date: d.trainings.find((t) => t.id === a.trainingId)?.date, status: a.status })),
+      }));
+    const asCoach = d.coaches
+      .filter((c) => c.userId === userId)
+      .map((c) => {
+        const team = d.teams.find((t) => t.id === c.teamId);
+        return {
+          team: { name: team?.name, club: team?.clubName, timezone: team?.timezone },
+          display_name: c.name,
+          is_owner: c.isOwner,
+          players: d.players
+            .filter((p) => p.teamId === c.teamId)
+            .map((p) => ({ first_name: p.firstName, last_name: p.lastName, role: p.role, jersey_number: p.jerseyNumber, active: p.active, email: d.contacts[p.id] ?? null })),
+          trainings: d.trainings
+            .filter((t) => t.teamId === c.teamId)
+            .map((t) => ({
+              date: t.date,
+              start_time: t.startTime,
+              ice_time_minutes: t.iceTimeMinutes,
+              focus: t.focus,
+              location: t.location,
+              attendance: d.attendance
+                .filter((a) => a.trainingId === t.id)
+                .map((a) => {
+                  const p = d.players.find((x) => x.id === a.playerId);
+                  return { player: p ? `${p.firstName} ${p.lastName}` : null, status: a.status };
+                }),
+              plan: d.plans.find((p) => p.trainingId === t.id)?.items ?? null,
+            })),
+          templates: d.templates.filter((t) => t.teamId === c.teamId).map((t) => ({ name: t.name, focus: t.focus, items: t.items })),
+          own_exercises: d.exercises.filter((e) => e.teamId === c.teamId).map((e) => ({ name: e.name, description: e.description })),
+        };
+      });
+    return {
+      exported_at: new Date().toISOString(),
+      hinweis: "Alle Daten, die Eistraining zu deinem Konto gespeichert hat (Art. 25 und 28 revDSG). Demo-Daten.",
+      account: { id: user.id, email: user.email, name: user.name },
+      subscription: d.subscriptions[userId] ?? null,
+      as_player: asPlayer,
+      as_coach: asCoach,
+    };
+  }
+
+  async deleteMyAccount() {
+    const d = this.db();
+    const userId = await this.userId();
+    let deletedTeams = 0;
+    let transferredTeams = 0;
+    for (const own of d.coaches.filter((c) => c.userId === userId && c.isOwner)) {
+      const next = d.coaches.find((c) => c.teamId === own.teamId && c.userId !== userId);
+      if (next) {
+        next.isOwner = true;
+        transferredTeams++;
+      } else {
+        const trainingIds = new Set(d.trainings.filter((t) => t.teamId === own.teamId).map((t) => t.id));
+        const playerIds = new Set(d.players.filter((p) => p.teamId === own.teamId).map((p) => p.id));
+        d.teams = d.teams.filter((t) => t.id !== own.teamId);
+        d.trainings = d.trainings.filter((t) => !trainingIds.has(t.id));
+        d.attendance = d.attendance.filter((a) => !trainingIds.has(a.trainingId) && !playerIds.has(a.playerId));
+        d.plans = d.plans.filter((p) => !trainingIds.has(p.trainingId));
+        d.players = d.players.filter((p) => !playerIds.has(p.id));
+        d.templates = d.templates.filter((t) => t.teamId !== own.teamId);
+        d.exercises = d.exercises.filter((e) => e.teamId !== own.teamId);
+        d.coaches = d.coaches.filter((c) => c.teamId !== own.teamId);
+        deletedTeams++;
+      }
+    }
+    d.coaches = d.coaches.filter((c) => c.userId !== userId);
+    const mine = new Set(d.players.filter((p) => p.userId === userId).map((p) => p.id));
+    d.players = d.players.filter((p) => !mine.has(p.id));
+    d.attendance = d.attendance.filter((a) => !mine.has(a.playerId));
+    for (const id of mine) delete d.contacts[id];
+    d.users = d.users.filter((u) => u.id !== userId);
+    delete d.subscriptions[userId];
+    return { deletedTeams, transferredTeams, deletedPlayerEntries: mine.size };
+  }
+
   async getTeamSubscription(teamId: string): Promise<Subscription | null> {
     const d = this.db();
     const viewer = await this.getViewer();

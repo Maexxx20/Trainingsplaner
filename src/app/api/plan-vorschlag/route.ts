@@ -1,6 +1,7 @@
 import { getRepository, isSandbox } from "@/lib/data";
 import { aiAvailable, getClaudeGenerator } from "@/lib/ai";
 import { teamPlan } from "@/lib/entitlements";
+import { RATE_LIMITS, hit, rateLimitMessage } from "@/lib/rate-limit";
 import { hasFeature, proRequiredMessage } from "@/lib/plans";
 import { fallback, MAX_NOTE_LENGTH } from "@/lib/generator/claude";
 import { randomSeed } from "@/lib/generator";
@@ -55,6 +56,9 @@ export async function POST(request: Request) {
   if (!hasFeature(await teamPlan(repo, viewer.teamId), "aiSuggestion")) {
     return json({ ok: false, error: proRequiredMessage("aiSuggestion"), proRequired: "aiSuggestion" }, 403);
   }
+  // Kosten begrenzen: pro Konto nur wenige KI-Vorschläge in kurzer Zeit
+  const limit = hit("aiSuggestion", viewer.userId, RATE_LIMITS.aiSuggestion);
+  if (!limit.ok) return json({ ok: false, error: rateLimitMessage(limit) }, 429);
 
   const input = { fieldPlayers, goalies, iceTimeMinutes, focus, note, exercises: await repo.listExercises(), seed: randomSeed() };
   const generator = getClaudeGenerator();

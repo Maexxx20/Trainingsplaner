@@ -89,6 +89,12 @@ export interface Repository {
   /** Löscht eine eigene Übung; schlägt fehl, wenn sie in einem gespeicherten Plan steckt */
   deleteExercise(exerciseId: string): Promise<void>;
 
+  // Konto (Phase 6)
+  /** Alle eigenen Daten als JSON-fähiges Objekt (Auskunft/Datenherausgabe nach revDSG) */
+  exportMyData(): Promise<unknown>;
+  /** Löscht das eigene Konto mit allen eigenen Daten; eigene Teams gehen an Co-Trainer über oder werden gelöscht */
+  deleteMyAccount(): Promise<{ deletedTeams: number; transferredTeams: number; deletedPlayerEntries: number }>;
+
   // Abo (Phase 5): Stand des Team-Besitzers, null = kein Eintrag (Standardstufe)
   getTeamSubscription(teamId: string): Promise<Subscription | null>;
 

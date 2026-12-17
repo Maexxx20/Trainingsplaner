@@ -14,6 +14,9 @@ import { randomCode } from "@/lib/codes";
 import { parseExerciseForm } from "@/lib/exercise-input";
 import { parsePlayerCsv } from "@/lib/csv-import";
 import { teamPlan } from "@/lib/entitlements";
+import { MAX, id, int, oneOf, text } from "@/lib/validate";
+import { RATE_LIMITS, hit, rateLimitMessage } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/client-ip";
 import { PLANS, canAddTemplate, proRequiredMessage, type Feature } from "@/lib/plans";
 import type { AttendanceStatus, Focus, PlanTemplate, PlayerRole, SavedPlanItem } from "@/lib/types";
 
@@ -104,7 +107,7 @@ export async function createTrainingAction(
       throw new Error("Die Eiszeit muss zwischen 15 und 180 Minuten liegen.");
     }
     if (!FOCUS_OPTIONS.includes(focus)) throw new Error("Ungültiger Fokus.");
-    const location = String(formData.get("location") ?? "").trim() || null;
+    const location = text(formData.get("location"), MAX.location, "Ort") || null;
     const base = { startTime, iceTimeMinutes, focus, location, notes: null };
 
     if (formData.get("repeat") === "weekly") {
@@ -148,12 +151,11 @@ export async function createTeamAction(_prev: ActionResult | null, formData: For
     const repo = await getRepository();
     if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
     if (await repo.getViewer()) throw new Error("Du gehörst bereits zu einem Team.");
-    const name = String(formData.get("teamName") ?? "").trim();
-    if (!name) throw new Error("Bitte einen Teamnamen angeben.");
+    const name = text(formData.get("teamName"), MAX.teamName, "einen Teamnamen", { required: true });
     await repo.createTeam({
       name,
-      clubName: String(formData.get("clubName") ?? ""),
-      coachName: String(formData.get("coachName") ?? ""),
+      clubName: text(formData.get("clubName"), MAX.clubName, "Club"),
+      coachName: text(formData.get("coachName"), MAX.personName, "Dein Name"),
     });
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
@@ -166,15 +168,15 @@ export async function joinTeamAction(_prev: ActionResult | null, formData: FormD
   try {
     const repo = await getRepository();
     if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
-    const role = String(formData.get("role") ?? "skater") as PlayerRole;
-    if (role !== "skater" && role !== "goalie") throw new Error("Bitte Feldspieler oder Goalie wählen.");
-    const firstName = String(formData.get("firstName") ?? "").trim();
-    if (!firstName) throw new Error("Bitte deinen Vornamen angeben.");
+    const limit = hit("teamCode", await clientIp(), RATE_LIMITS.teamCode);
+    if (!limit.ok) throw new Error(rateLimitMessage(limit));
+    const role: PlayerRole = oneOf(formData.get("role") ?? "skater", ["skater", "goalie"] as const, "Rolle");
+    const firstName = text(formData.get("firstName"), MAX.personName, "deinen Vornamen", { required: true });
     const viewer = await repo.getViewer();
     if (viewer?.kind === "coach") throw new Error("Du bist bereits Trainer eines Teams.");
-    await repo.joinTeam(String(formData.get("code") ?? ""), {
+    await repo.joinTeam(text(formData.get("code"), MAX.code, "Teamcode", { required: true }), {
       firstName,
-      lastName: String(formData.get("lastName") ?? "").trim(),
+      lastName: text(formData.get("lastName"), MAX.personName, "Nachname"),
       role,
     });
   } catch (e) {
@@ -188,7 +190,12 @@ export async function joinAsCoachAction(_prev: ActionResult | null, formData: Fo
   try {
     const repo = await getRepository();
     if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
-    await repo.joinTeamAsCoach(String(formData.get("code") ?? ""), String(formData.get("displayName") ?? ""));
+    const limit = hit("teamCode", await clientIp(), RATE_LIMITS.teamCode);
+    if (!limit.ok) throw new Error(rateLimitMessage(limit));
+    await repo.joinTeamAsCoach(
+      text(formData.get("code"), MAX.code, "Trainer-Code", { required: true }),
+      text(formData.get("displayName"), MAX.personName, "Dein Name"),
+    );
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
@@ -206,14 +213,13 @@ async function requireCoach() {
 export async function addPlayerAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
     const { repo, viewer } = await requireCoach();
-    const firstName = String(formData.get("firstName") ?? "").trim();
-    if (!firstName) throw new Error("Bitte einen Vornamen angeben.");
-    const jersey = String(formData.get("jerseyNumber") ?? "").trim();
+    const firstName = text(formData.get("firstName"), MAX.personName, "einen Vornamen", { required: true });
+    const jersey = text(formData.get("jerseyNumber"), 3, "Rückennummer");
     await repo.addPlayer(viewer.teamId, {
       firstName,
-      lastName: String(formData.get("lastName") ?? "").trim(),
+      lastName: text(formData.get("lastName"), MAX.personName, "Nachname"),
       role: formData.get("role") === "goalie" ? "goalie" : "skater",
-      jerseyNumber: jersey ? Math.max(0, Math.min(99, Number(jersey))) : null,
+      jerseyNumber: jersey ? int(jersey, 0, 99, "Rückennummer") : null,
     });
     invalidate();
     return { ok: true };
@@ -270,12 +276,13 @@ export async function updatePlayerAction(
 ): Promise<ActionResult> {
   try {
     const { repo } = await requireCoach();
-    if (!patch.firstName.trim()) throw new Error("Der Vorname darf nicht leer sein.");
-    if (patch.role !== "skater" && patch.role !== "goalie") throw new Error("Ungültige Rolle.");
-    if (patch.jerseyNumber !== null && (patch.jerseyNumber < 0 || patch.jerseyNumber > 99)) {
-      throw new Error("Rückennummer zwischen 0 und 99.");
-    }
-    await repo.updatePlayer(playerId, { ...patch, firstName: patch.firstName.trim(), lastName: patch.lastName.trim() });
+    if (!patch || typeof patch !== "object") throw new Error("Ungültige Anfrage.");
+    await repo.updatePlayer(id(playerId, "Spieler"), {
+      firstName: text(patch.firstName, MAX.personName, "einen Vornamen", { required: true }),
+      lastName: text(patch.lastName, MAX.personName, "Nachname"),
+      role: oneOf(patch.role, ["skater", "goalie"] as const, "Rolle"),
+      jerseyNumber: patch.jerseyNumber === null ? null : int(patch.jerseyNumber, 0, 99, "Rückennummer"),
+    });
     invalidate();
     return { ok: true };
   } catch (e) {
@@ -321,6 +328,22 @@ export async function savePlanAction(payload: SavePlanPayload): Promise<ActionRe
     const repo = await getRepository();
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur der Trainer kann Pläne speichern.");
+    if (!payload || typeof payload !== "object" || !Array.isArray(payload.items)) throw new Error("Ungültige Anfrage.");
+    payload = {
+      trainingId: id(payload.trainingId, "Training"),
+      iceTimeMinutes: int(payload.iceTimeMinutes, 15, 180, "Eiszeit"),
+      focus: oneOf(payload.focus, FOCUS_OPTIONS, "Fokus"),
+      fieldPlayers: int(payload.fieldPlayers, 0, 60, "Feldspieler"),
+      goalies: int(payload.goalies, 0, 6, "Goalies"),
+      seed: payload.seed === null ? null : int(payload.seed, 0, 2 ** 31, "Seed"),
+      generator: text(payload.generator, MAX.generator, "Generator") || "rule-based",
+      items: payload.items.slice(0, MAX.planItems + 1).map((i) => ({
+        exerciseId: text(i?.exerciseId, 64, "Übung", { required: true }),
+        startMinute: int(i?.startMinute, 0, 180, "Startminute"),
+        durationMinutes: int(i?.durationMinutes, 1, 180, "Dauer"),
+      })),
+    };
+    if (payload.items.length > MAX.planItems) throw new Error("Zu viele Übungen im Plan.");
     const training = await repo.getTraining(payload.trainingId);
     if (!training || training.teamId !== viewer.teamId) throw new Error("Training nicht gefunden.");
     const total = payload.items.reduce((s, i) => s + i.durationMinutes, 0);
@@ -429,9 +452,11 @@ export async function magicLinkAction(
   formData: FormData,
 ): Promise<ActionResult & { sentTo?: string }> {
   if (dataSource() !== "supabase") return { ok: false, error: "Im Demo-Modus ist keine Anmeldung nötig." };
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().slice(0, 254);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Bitte eine gültige E-Mail-Adresse eingeben." };
-  const next = String(formData.get("next") ?? "/");
+  const limit = hit("magicLink", await clientIp(), RATE_LIMITS.magicLink);
+  if (!limit.ok) return { ok: false, error: rateLimitMessage(limit) };
+  const next = String(formData.get("next") ?? "/").slice(0, 200);
   const origin = await requestSiteUrl();
   const { createSupabaseServerClient } = await import("@/lib/data/supabase-repository");
   const sb = await createSupabaseServerClient();
@@ -458,6 +483,26 @@ export async function signInAction(_prev: ActionResult | null, formData: FormDat
   const next = String(formData.get("next") ?? "/");
   invalidate();
   redirect(next.startsWith("/") ? next : "/");
+}
+
+/** Konto löschen (Phase 6). Bestätigung: das Wort LÖSCHEN muss eingetippt werden. */
+export async function deleteAccountAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  try {
+    if (String(formData.get("confirm") ?? "").trim().toUpperCase() !== "LÖSCHEN") {
+      throw new Error("Bitte zur Bestätigung LÖSCHEN eintippen.");
+    }
+    const repo = await getRepository();
+    if (!(await repo.getCurrentUser())) throw new Error("Bitte zuerst anmelden.");
+    await repo.deleteMyAccount();
+    if (repo.source === "mock") {
+      // Demo: als neue Person weitermachen
+      (await cookies()).set(VIEWER_COOKIE, `${NEWCOMER_PREFIX}${randomCode(6).toLowerCase()}`, DEMO_COOKIE_OPTIONS);
+    }
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+  invalidate();
+  redirect("/konto/geloescht");
 }
 
 export async function signOutAction() {

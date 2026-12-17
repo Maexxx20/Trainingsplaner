@@ -32,6 +32,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:secrets
 
   e2e:
     name: End-to-End (Playwright, Mock-Modus, Desktop + 375 px)

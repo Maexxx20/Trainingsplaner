@@ -15,7 +15,7 @@ async function audit(page: Page, path: string) {
 
 test.describe("Barrierefreiheit Trainer", () => {
   test.beforeEach(async ({ context, baseURL }) => actAs(context, baseURL!, "u-coach"));
-  for (const path of ["/", "/trainer", "/trainer/team", "/trainer/statistik", "/uebungen", "/status", "/offline"]) {
+  for (const path of ["/", "/trainer", "/trainer/team", "/trainer/statistik", "/uebungen", "/status", "/offline", "/konto", "/preise", "/datenschutz", "/impressum"]) {
     test(path, async ({ page }) => audit(page, path));
   }
   test("Trainingsdetail und Planeditor", async ({ page }) => {
