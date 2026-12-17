@@ -102,3 +102,14 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 9. Zeitzone **Europe/Zurich** als Standard pro Team.
 10. Die Spieler- und Übungsnamen im Mock sind erfunden ("EHC Demo").
 11. Das Repository liegt nur lokal (bzw. als Archiv), weil ich aus dieser Umgebung kein neues GitHub-Repository anlegen durfte.
+
+---
+
+# Teil 2
+
+## Phase 1 – Supabase-Modus absichern
+
+- Docker liess sich in der Arbeitsumgebung starten. Die lokale Supabase lief mit `npx supabase start` (Supabase CLI als Dev-Dependency, Version 3.x). Ich habe Dienste weggelassen, die die App nicht braucht (Storage, Realtime, Studio, Edge Functions, Logs). Die Konfiguration liegt in `supabase/config.jsonc`, die Redirect-URLs sind für `localhost:3000` und `127.0.0.1:3000` freigegeben.
+- **RLS-Tests:** `supabase/tests/rls.test.sql` mit pgTAP, ausgeführt mit `npx supabase test db`. Zwei Teams, je Trainer und Spieler, dazu ein Spieler ohne Konto. Geprüft werden: Anonym sieht nichts. Spieler sehen nur das eigene Team und ändern nur die eigene Anmeldung, nach Anmeldeschluss gar nichts mehr. Spieler legen keine Trainings an und ändern keine Spieler oder Pläne. Trainer verwalten nur das eigene Team, dürfen nach Anmeldeschluss korrigieren und ändern keine globalen Übungen. Alle Tests sind grün.
+- **Durchgeklickt im Supabase-Modus** (Headless-Browser): Login als Trainer A und Spieler A, Anmeldung durch den Spieler, die beim Trainer erscheint. Plan erstellen, speichern und neu laden. Spieler B und Trainer B kommen nicht an das Training von Team A (Hinweis bzw. 404).
+- `npm run supabase:demo` legt lokal Demo-Konten an. Das Skript bricht ab, wenn die URL nicht lokal ist, damit es nie gegen ein echtes Projekt läuft.

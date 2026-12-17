@@ -71,7 +71,36 @@ supabase/demo-team.sql         Beispiel für Team und Spieler
 
 Die Rechte setzt die Datenbank durch (RLS): Der Trainer (`teams.coach_id`) verwaltet sein Team, Spieler sehen ihr Team und ändern nur ihre eigene Anmeldung, und das nur bis 2 Stunden vor Beginn.
 
-Hinweis: Der Supabase-Pfad ist gegen die Typen und das Schema geschrieben, aber noch nicht gegen ein echtes Supabase-Projekt getestet (siehe `DECISIONS.md`).
+## Supabase lokal (empfohlen zum Ausprobieren)
+
+Voraussetzung: Docker läuft.
+
+```bash
+npx supabase start          # startet Postgres, Auth, REST und Mailpit; wendet Migrationen + seed.sql an
+npx supabase status         # zeigt API-URL und anon key
+npm run supabase:demo       # legt 2 Demo-Teams mit Trainern und Spielern an
+```
+
+`.env.local`:
+
+```
+DATA_SOURCE=supabase
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY aus supabase status>
+```
+
+E-Mails (z. B. Magic Links) landen lokal in Mailpit: http://127.0.0.1:54324
+
+## RLS-Tests ausführen
+
+Die Row-Level-Security-Tests liegen in `supabase/tests/` (pgTAP) und prüfen mit zwei Teams und den Rollen Trainer/Spieler, dass niemand fremde Daten sieht oder ändert und Spieler nur ihre eigene Anmeldung bis zum Anmeldeschluss setzen.
+
+```bash
+npx supabase start   # falls noch nicht gestartet
+npx supabase test db
+```
+
+Erwartete Ausgabe am Schluss: `Result: PASS`. Die Tests laufen in einer Transaktion und hinterlassen keine Daten.
 
 ## Weitere Dokumente
 
