@@ -2,72 +2,151 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getRepository } from "@/lib/data";
+import { EXERCISES } from "../../data/exercises";
+import { CoachMock, PlanMock, PlayerMock, SettingsMock } from "@/components/landing";
 
 export default function Home() {
   return (
-    <div className="space-y-10">
-      <section className="space-y-4 pt-2">
-        <p className="text-sm font-semibold text-ice-700">Für Amateur-Eishockeyclubs</p>
-        <h1 className="max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
-          Wer kommt ins Training, und was trainieren wir? Beides an einem Ort.
-        </h1>
-        <p className="max-w-2xl text-lg text-slate-600">
-          Spieler melden sich mit einem Tipp an oder ab. Zwei Stunden vor Beginn steht fest, wie viele Feldspieler und
-          Goalies auf dem Eis sind. Daraus erstellt die App einen Trainingsplan, Übung für Übung, passend zu Eiszeit,
-          Fokus und Gruppe.
+    <div className="space-y-20 sm:space-y-28">
+      {/* Hero */}
+      <section className="grid items-center gap-10 pt-2 md:grid-cols-[1.15fr_1fr]">
+        <div className="space-y-5">
+          <p className="text-sm font-semibold text-ice-700">Trainingsplaner für Amateur-Eishockeyteams</p>
+          <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+            Wer kommt? Was trainieren wir? <span className="text-ice-600">Fertig.</span>
+          </h1>
+          <p className="max-w-xl text-lg text-slate-600">
+            Spieler melden sich mit einem Tipp an. Du siehst, wie viele Feldspieler und Goalies aufs Eis kommen, und
+            bekommst in Sekunden einen Trainingsplan, der genau dazu passt.
+          </p>
+          <Suspense fallback={<CtaFallback />}>
+            <StartButtons />
+          </Suspense>
+          <p className="text-sm text-slate-500">Kostenlos ausprobieren · Keine App aus dem Store nötig · Läuft auf jedem Handy</p>
+        </div>
+        <PlayerMock />
+      </section>
+
+      <Step
+        n={1}
+        title="Wer kommt?"
+        text="Jeder Spieler sieht die nächsten Trainings und meldet sich mit einem Tipp an oder ab. Zwei Stunden vor Beginn ist Anmeldeschluss. Du siehst live, wie viele Feldspieler und Goalies dabei sind und wer sich noch nicht gemeldet hat. Kein Nachfragen im Gruppenchat mehr."
+        points={["Beitreten per Link oder Teamcode", "Name und Position, fertig", "Anmeldeschluss automatisch"]}
+        mock={<CoachMock />}
+      />
+
+      <Step
+        n={2}
+        title="Welches Training passt?"
+        text="Neun Spieler ohne Goalie brauchen ein anderes Training als zwanzig mit zwei Goalies. Du wählst Eiszeit und Fokus, die App nimmt nur Übungen, die zur Gruppe passen. Auf Wunsch schlägt eine KI einen Plan vor, zum Beispiel locker vor dem Match."
+        points={[`${EXERCISES.length} eigene Übungen mit Beschreibung`, "Fokus: Passspiel, Abschluss, Powerplay und mehr", "Ohne Goalie nur Übungen ohne Goalie"]}
+        mock={<SettingsMock />}
+        reverse
+      />
+
+      <Step
+        n={3}
+        title="Fertiger Plan in Sekunden"
+        text="Aufwärmen, Hauptteil, Spielform. Die Minuten ergeben genau die Eiszeit, keine Übung kommt doppelt, nie drei harte Übungen hintereinander. Jede Übung lässt sich tauschen, verschieben oder verlängern. An der Bande liest du den Plan gross auf dem Handy, auch ohne Empfang."
+        points={["Neu generieren für eine andere Variante", "Drucken oder Bandenansicht", "Offline lesbar"]}
+        mock={<PlanMock />}
+      />
+
+      {/* Preise */}
+      <section className="card mx-auto max-w-3xl space-y-3 p-6 text-center sm:p-10" aria-labelledby="preise">
+        <span className="chip border-amber-200 bg-amber-50 text-amber-800">Bald verfügbar</span>
+        <h2 id="preise" className="text-2xl font-bold tracking-tight">Preise</h2>
+        <p className="mx-auto max-w-xl text-slate-600">
+          Wir sind noch in der Testphase. Bis die Preise feststehen, können Teams Eistraining ohne Kosten ausprobieren.
         </p>
+      </section>
+
+      {/* Schluss */}
+      <section className="space-y-4 rounded-3xl bg-ice-600 px-6 py-10 text-center text-white sm:py-14">
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Bereit fürs nächste Training?</h2>
+        <p className="mx-auto max-w-lg text-ice-100">Team erstellen, Link in den Team-Chat, fertig. Dauert zwei Minuten.</p>
         <Suspense fallback={null}>
-          <StartButtons />
+          <FinalCta />
         </Suspense>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-3">
-        <Feature title="1. Anmelden" text="Kommende Trainings auf dem Handy, Anmelden oder Abmelden mit einem Tipp. Nach dem Anmeldeschluss ist die Liste gesperrt." />
-        <Feature title="2. Zählen" text="Der Trainer sieht live, wie viele Feldspieler und Goalies dabei sind und wer sich noch nicht gemeldet hat." />
-        <Feature title="3. Plan erstellen" text="Eiszeit und Fokus wählen, die App baut den Plan: Aufwärmen, Hauptteil, Spielform. Jede Übung lässt sich tauschen oder verschieben." />
-      </section>
-
-      <section className="card space-y-3 p-5">
-        <h2 className="font-semibold">So funktioniert der Generator</h2>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-          <li>Nur Übungen, die zur Anzahl Feldspieler und Goalies passen. Ohne Goalie gibt es nur Übungen ohne Goalie.</li>
-          <li>Aufwärmen am Anfang, Spielform am Schluss, ab 50 Minuten noch ein kurzer Ausklang.</li>
-          <li>Der Hauptteil richtet sich nach dem Fokus: Passspiel, Spielaufbau, Abschluss, Powerplay/Boxplay, Skating, Goalie-lastig oder gemischt.</li>
-          <li>Die Minuten ergeben genau die Eiszeit, keine Übung kommt doppelt, nie drei harte Übungen hintereinander.</li>
-          <li>„Neu generieren“ liefert einen anderen, ebenso gültigen Plan.</li>
-        </ul>
       </section>
     </div>
   );
 }
 
-async function StartButtons() {
+function Step({
+  n,
+  title,
+  text,
+  points,
+  mock,
+  reverse = false,
+}: {
+  n: number;
+  title: string;
+  text: string;
+  points: string[];
+  mock: React.ReactNode;
+  reverse?: boolean;
+}) {
+  return (
+    <section className="grid items-center gap-10 md:grid-cols-2" aria-labelledby={`schritt-${n}`}>
+      <div className={`space-y-4 ${reverse ? "md:order-2" : ""}`}>
+        <p className="flex h-9 w-9 items-center justify-center rounded-full bg-ice-100 font-bold text-ice-700">{n}</p>
+        <h2 id={`schritt-${n}`} className="text-3xl font-bold tracking-tight">{title}</h2>
+        <p className="text-lg text-slate-600">{text}</p>
+        <ul className="space-y-2">
+          {points.map((p) => (
+            <li key={p} className="flex gap-2 text-slate-700">
+              <span className="text-ice-600" aria-hidden>✓</span> {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={reverse ? "md:order-1" : ""}>{mock}</div>
+    </section>
+  );
+}
+
+function CtaFallback() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <span className="btn-primary px-6 opacity-70">Team erstellen</span>
+    </div>
+  );
+}
+
+async function getStartTarget() {
   await connection();
   const repo = getRepository();
   const [viewer, user] = await Promise.all([repo.getViewer(), repo.getCurrentUser()]);
+  return { repo, viewer, createHref: user || repo.source === "mock" ? "/start" : "/login?next=/start" };
+}
+
+async function StartButtons() {
+  const { repo, viewer, createHref } = await getStartTarget();
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {viewer?.kind === "coach" && <Link href="/trainer" className="btn-primary">Zu den Trainings</Link>}
-        {viewer?.kind === "player" && <Link href="/trainings" className="btn-primary">Zu meinen Trainings</Link>}
-        {!viewer && user && <Link href="/start" className="btn-primary">Team erstellen oder beitreten</Link>}
-        {!viewer && !user && <Link href="/login?next=/start" className="btn-primary">Team erstellen</Link>}
-        <Link href="/uebungen" className="btn-secondary">Übungssammlung ansehen</Link>
+        {viewer?.kind === "coach" && <Link href="/trainer" className="btn-primary px-6">Zu meinen Trainings</Link>}
+        {viewer?.kind === "player" && <Link href="/trainings" className="btn-primary px-6">Zu meinen Trainings</Link>}
+        {!viewer && <Link href={createHref} className="btn-primary px-6">Team erstellen</Link>}
+        <Link href="/uebungen" className="btn-secondary">Übungen ansehen</Link>
       </div>
       {repo.source === "mock" && (
         <p className="text-sm text-slate-500">
-          Demo-Modus: Oben rechts zwischen Trainer und Spielern wechseln. Die Daten sind Beispieldaten.
+          Demo-Modus: Oben rechts zwischen Trainer, Spielern und „Neue Person“ wechseln. Alle Daten sind Beispieldaten.
         </p>
       )}
     </div>
   );
 }
 
-function Feature({ title, text }: { title: string; text: string }) {
+async function FinalCta() {
+  const { viewer, createHref } = await getStartTarget();
+  const href = viewer?.kind === "coach" ? "/trainer" : viewer?.kind === "player" ? "/trainings" : createHref;
   return (
-    <div className="card p-5">
-      <h3 className="font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 text-sm text-slate-600">{text}</p>
-    </div>
+    <Link href={href} className="btn inline-flex bg-white px-6 text-ice-700 hover:bg-ice-50">
+      {viewer ? "Zu meinen Trainings" : "Team erstellen"}
+    </Link>
   );
 }

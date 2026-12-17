@@ -150,3 +150,11 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Geprüft** im Headless-Chrome auf 375 px: Manifest wird ausgeliefert, Service Worker aktiv, Plan gespeichert, Netz aus, Plan-Seite neu geladen: Die Offline-Seite zeigt "Kein Empfang" und alle Übungen.
 - **375 px:** Alle Seiten automatisch auf horizontales Überlaufen geprüft (Startseite, Übungen, Trainings als Spieler, Trainer-Übersicht, Team, Training, Plan, Offline, Start, Beitreten, Trainer-Beitreten, Login, 404) und per Screenshot angeschaut. Kein Überlauf. Korrigiert: Im Kader rutschte "Bearbeiten" bei langen Namen in eine eigene Zeile (jetzt Name/Rolle zweizeilig, Knopf rechts), und der Platzhalter im Teamcode-Feld war in Grossbuchstaben gesperrt.
 - **Nicht geprüft:** echte Installation auf einem iPhone/Android-Gerät (nur Headless-Chrome). iOS zeigt den Installationsdialog nicht selbst; man installiert über "Teilen → Zum Home-Bildschirm".
+
+## Phase 5 – Startseite
+
+- Die bisherige Startseite `/` ist jetzt die Landingpage: Einstieg ("Wer kommt? Was trainieren wir? Fertig."), drei Abschnitte **Wer kommt?**, **Welches Training passt?**, **Fertiger Plan in Sekunden**, ein Abschnitt **Preise – Bald verfügbar** ohne Zahlen und ein Schlussaufruf.
+- **"Screenshots"** sind keine Bilder, sondern echte App-Bausteine (gleiche Klassen, Chips, Intensitätspunkte) in einem Handy-Rahmen (`src/components/landing.tsx`). Der Plan im dritten Abschnitt kommt wirklich aus dem regelbasierten Generator (fester Seed, damit er stabil bleibt). Vorteil: Ändert sich das Design, ändern sich die Bilder mit, und die Seite lädt ohne grosse Bilddateien.
+- **Knopf "Team erstellen":** führt Besucher ohne Konto zum Login mit Rückkehr auf `/start` (dort Team erstellen). Wer schon angemeldet ist und kein Team hat, kommt direkt auf `/start`. Wer schon zu einem Team gehört, sieht stattdessen "Zu meinen Trainings". Im Demo-Modus ist die Standardrolle der Trainer; mit "Neue Person" oben rechts sieht man die Seite wie ein neuer Besucher.
+- Der Satz "kostenlos ausprobieren" ist bewusst vage; Preise legst du fest. Kein Bezahlteil, wie vorgegeben.
+- Geprüft auf 375 px und 1280 px (kein horizontales Überlaufen, Screenshots angeschaut).
