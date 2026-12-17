@@ -1,34 +1,27 @@
 # Nächste Schritte
 
-Grob nach Nutzen sortiert.
+Stand nach Teil 2. Grob nach Nutzen sortiert.
 
-## Kurzfristig (vor dem ersten echten Einsatz)
+## Vor dem ersten echten Team
 
-1. **Supabase-Modus gegen ein echtes Projekt testen.** Migration, Seed, Login, RLS-Policies (insbesondere Anmeldeschluss) mit zwei echten Konten durchspielen. Ideal: automatisierte RLS-Tests mit `supabase test db` (pgTAP).
-2. **Spieler verwalten in der App:** Heute kommen Spieler per SQL ins Team. Nötig sind eine Kaderseite für den Trainer und Einladungslinks (Magic Link) für Spieler.
-3. **Trainings bearbeiten und löschen**, inkl. Serien ("jeden Dienstag 20:15").
-4. **Übungen pflegen:** Eigene Übungen pro Team anlegen (Tabelle unterstützt `team_id` bereits), Lieblingsübungen markieren, Übungen ausschliessen.
+1. **Echtes Supabase-Projekt aufsetzen** (bisher nur lokal getestet): Migrationen, Seed, Redirect-URL, eigener SMTP-Dienst für die Magic Links (der eingebaute Versand ist auf wenige Mails pro Stunde begrenzt). Danach einmal den ganzen Ablauf mit zwei echten Handys durchspielen.
+2. **Hosting** (z. B. Vercel) mit `DATA_SOURCE=supabase` und HTTPS. Erst dann ist die App wirklich installierbar (PWA braucht HTTPS).
+3. **KI-Vorschlag mit echtem Key ausprobieren** und ein paar Vorschläge beurteilen. Die Prüfregeln verhindern ungültige Pläne, aber ob die Vorschläge fachlich gut sind, muss ein Trainer sagen. Kosten pro Vorschlag im Auge behalten (Modell über `ANTHROPIC_MODEL` wählbar).
+4. **Datenschutz:** Datenschutzerklärung und Impressum, Löschung eines Kontos auf Wunsch (heute nur über Supabase).
 
-## Generator
+## Funktionen
 
-5. **KI-Generator** über die Claude API hinter der bestehenden `PlanGenerator`-Schnittstelle (Konzept in `DECISIONS.md`): Begründungen pro Übung, Freitext-Wünsche, Rückgriff auf den regelbasierten Generator bei ungültiger Antwort.
-6. **Planung über mehrere Trainings:** Übungen der letzten Trainings seltener wählen, Schwerpunkte über einen Monat verteilen.
-7. **Gruppen aufteilen:** Bei vielen Spielern parallele Stationen (zwei Übungen gleichzeitig auf verschiedenen Eisflächen) statt Rotation.
-8. **Skizzen zu Übungen** (einfache Eisfeld-Diagramme), Video-Links.
-
-## Kommunikation
-
-9. **Benachrichtigungen bei Anmeldeschluss:** Erinnerung an Spieler ohne Antwort (z. B. 24 Std. vorher), Zusammenfassung an den Trainer nach Anmeldeschluss. Umsetzbar mit Supabase Edge Functions + Cron und Web-Push oder E-Mail.
+5. **Benachrichtigungen:** Erinnerung an Spieler ohne Antwort (z. B. 24 Std. vorher) und Zusammenfassung an den Trainer nach Anmeldeschluss (Web-Push oder E-Mail über Supabase Edge Functions + Cron).
+6. **Mehrere Teams pro Person** (z. B. Trainer der Junioren und Spieler bei den Senioren) mit Team-Umschalter.
+7. **Beitrittsdatum** pro Spieler, damit die Statistik neue Spieler fair rechnet; Anwesenheit vom Trainer bestätigen lassen statt Anmeldung = Teilnahme.
+8. **Eigene Übungen bearbeiten**, Übungen als Favorit markieren oder für das Team ausblenden.
+9. **Plan teilen** mit Spielern (Lesezugriff) und als PDF.
 10. **Echtzeit-Zähler** mit Supabase Realtime statt Neuladen alle 15 Sekunden.
-11. **Plan teilen:** Link für Spieler und Co-Trainer, PDF-Export.
-
-## Club und Statistik
-
-12. **Mehrere Teams pro Club** und mehrere Trainer pro Team (`clubs`, `team_coaches`).
-13. **Spielerstatistiken:** Trainingsbesuche pro Spieler, Tore/Assists pro Spiel, Goalie-Fangquote.
-14. **Matches** neben Trainings (Aufgebot, Linien).
+11. **Planung über mehrere Trainings:** zuletzt verwendete Übungen seltener wählen, Schwerpunkte über einen Monat verteilen. Die KI kann dafür die letzten Pläne als Kontext bekommen.
+12. **Skizzen zu Übungen** (einfache Eisfeld-Diagramme).
 
 ## Produkt
 
-15. **Abo-Modell** (z. B. gratis für ein Team, kostenpflichtig für Clubs mit mehreren Teams und KI-Generator).
-16. PWA (installierbar, offline lesbarer Plan an der Bande), Mehrsprachigkeit (FR/IT/EN).
+13. **Preise festlegen** (Platzhalter auf der Startseite). Naheliegend: ein Team gratis, KI-Vorschlag und mehrere Teams pro Club kostenpflichtig.
+14. **Clubs** mit mehreren Teams und gemeinsamer Übungssammlung.
+15. Mehrsprachigkeit (FR/IT/EN).

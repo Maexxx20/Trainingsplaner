@@ -15,18 +15,23 @@ cp .env.example .env.local   # DATA_SOURCE=mock ist voreingestellt
 npm run dev
 ```
 
-Dann http://localhost:3000 öffnen. Oben rechts wechselt man die **Demo-Rolle** (Trainer oder ein Spieler). Die Demo-Daten liegen im Speicher des Servers; ein Neustart setzt sie zurück.
+Dann http://localhost:3000 öffnen. Oben rechts wechselt man die **Demo-Rolle** (Trainer, ein Spieler oder "Neue Person" zum Ausprobieren des Onboardings). Die Demo-Daten liegen im Speicher des Servers; ein Neustart setzt sie zurück.
 
 ## Was funktioniert
 
 | Bereich | Seite | Inhalt |
 | --- | --- | --- |
-| Startseite | `/` | Erklärt die App, Einstieg je nach Rolle |
-| Übungssammlung | `/uebungen` | 70 Übungen, Filter nach Fokus, Kategorie und Freitext |
-| Spieler | `/trainings` | Kommende Trainings, Anmelden/Abmelden mit einem Tipp, Sperre nach Anmeldeschluss |
-| Trainer | `/trainer` | Trainingsübersicht mit Zählern, neues Training erfassen |
-| Trainer | `/trainer/trainings/[id]` | Live-Zähler "X Feldspieler, Y Goalies", Namenslisten, wer fehlt, Korrektur von Hand |
-| Trainer | `/trainer/trainings/[id]/plan` | Plan generieren, neu generieren, Übungen tauschen/verschieben, Dauer anpassen, speichern, drucken, Bandenansicht |
+| Startseite | `/` | Landingpage mit App-Darstellungen, "Team erstellen", Preise "Bald verfügbar" |
+| Onboarding | `/login`, `/start` | Anmeldung per Magic Link (Konto entsteht automatisch), Team erstellen oder mit Teamcode beitreten |
+| Einladung | `/beitreten/CODE`, `/trainer/beitreten/CODE` | Spieler: Name + Feldspieler/Goalie, fertig. Zweiter Trainer mit eigenem Code |
+| Übungen | `/uebungen` | 70 Übungen + eigene Übungen des Teams, Filter nach Fokus, Kategorie, Freitext |
+| Spieler | `/trainings` | Kommende Trainings, An-/Abmelden mit einem Tipp, Sperre nach Anmeldeschluss |
+| Trainer | `/trainer` | Trainingsübersicht mit Zählern, Training erfassen, auch wöchentlich wiederkehrend |
+| Trainer | `/trainer/team` | Einladungslink und Teamcode, Kader bearbeiten/entfernen, Trainer verwalten |
+| Trainer | `/trainer/trainings/[id]` | Live-Zähler, Namenslisten, Korrektur von Hand, Training/Serie löschen |
+| Trainer | `/trainer/trainings/[id]/plan` | Plan generieren (Regeln oder KI), tauschen/verschieben, Dauer anpassen, Vorlagen, speichern, drucken, Bandenansicht |
+| Trainer | `/trainer/statistik` | Trainingsbeteiligung pro Spieler über 4/8/12 Wochen |
+| Offline | `/offline` | Zuletzt gespeicherter Plan, auch ohne Empfang (PWA) |
 
 ## Befehle
 
@@ -34,42 +39,53 @@ Dann http://localhost:3000 öffnen. Oben rechts wechselt man die **Demo-Rolle** 
 npm run dev        # Entwicklungsserver
 npm run build      # Produktions-Build
 npm start          # Produktionsserver (nach build)
-npm test           # Unit-Tests (Vitest)
+npm test           # Unit-Tests (Vitest, keine echten API-Aufrufe)
 npm run lint       # ESLint
 npm run typecheck  # TypeScript
 npm run seed:sql   # supabase/seed.sql aus data/exercises.ts erzeugen
+npm run supabase:demo  # lokale Supabase mit Demo-Konten füllen
+npx supabase test db   # Datenbank- und RLS-Tests (pgTAP), braucht laufende lokale Supabase
 ```
+
+## Tests im Überblick
+
+- **165 Unit-Tests** (`npm test`): Generator, Zeitlogik, Anmeldungen, Serien, KI-Generator und Route mit gemockter API, Statistik, Vorlagen, Übungs-Eingaben.
+- **70 Datenbank-Tests** (`npx supabase test db`): RLS mit zwei Teams und den Rollen Trainer/Spieler, Onboarding, Vorlagen, eigene Übungen.
+- Durchgeklickt im Headless-Chrome auf 375 px Breite, im Demo-Modus und mit lokaler Supabase (inkl. echtem Magic Link über Mailpit).
 
 ## Struktur
 
 ```
 data/exercises.ts              Übungssammlung (Seed, 70 Übungen)
-src/lib/generator/             Trainingsgenerator (reine Funktionen + Tests)
+src/lib/generator/             Trainingsgenerator: Regeln (generate-plan.ts) und KI (claude.ts), mit Tests
+src/lib/ai.ts                  Liest ANTHROPIC_API_KEY (nur Server)
 src/lib/data/                  Datenschicht: Repository-Interface, Mock, Supabase
+src/lib/stats.ts, templates.ts, exercise-input.ts   Statistik, Vorlagen, eigene Übungen
 src/lib/time.ts                Zeitzonen und Anmeldeschluss
-src/app/                       Seiten (Next.js App Router) und Server Actions
+src/app/                       Seiten (Next.js App Router), Server Actions, /api/plan-vorschlag
 src/components/                UI-Komponenten
+public/sw.js, src/app/manifest.ts   PWA
 supabase/migrations/           Datenmodell inkl. Row Level Security
+supabase/tests/                pgTAP-Tests
 supabase/seed.sql              Übungen für Supabase (generiert)
-supabase/demo-team.sql         Beispiel für Team und Spieler
 ```
 
-## Supabase anschliessen
+## Supabase anschliessen (eigenes Projekt)
 
 1. Projekt auf https://supabase.com anlegen.
-2. Migration ausführen: Inhalt von `supabase/migrations/20261217000000_initial_schema.sql` im SQL Editor laufen lassen (oder `supabase db push` mit der Supabase CLI).
+2. Migrationen ausführen: mit der Supabase CLI `npx supabase link --project-ref <ref>` und `npx supabase db push`, oder alle Dateien aus `supabase/migrations/` der Reihe nach im SQL Editor.
 3. Übungen laden: `supabase/seed.sql` im SQL Editor ausführen.
-4. Unter *Authentication > Users* einen Trainer und die Spieler anlegen (E-Mail + Passwort).
-5. Team und Spieler anlegen: `supabase/demo-team.sql` anpassen (UUIDs der Benutzer) und ausführen.
-6. `.env.local` setzen:
+4. Unter *Authentication > URL Configuration* die Site URL und die Redirect-URL `https://<deine-domain>/auth/callback` eintragen.
+5. `.env.local` (lokal) bzw. Umgebungsvariablen beim Hoster setzen:
    ```
    DATA_SOURCE=supabase
    NEXT_PUBLIC_SUPABASE_URL=https://<projekt>.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+   # optional: ANTHROPIC_API_KEY=<key> für den KI-Vorschlag
    ```
-7. `npm run dev` neu starten und unter `/login` anmelden.
+6. App starten, unter `/login` die eigene E-Mail eingeben, Link öffnen, Team erstellen, Einladungslink in den Team-Chat stellen.
 
-Die Rechte setzt die Datenbank durch (RLS): Der Trainer (`teams.coach_id`) verwaltet sein Team, Spieler sehen ihr Team und ändern nur ihre eigene Anmeldung, und das nur bis 2 Stunden vor Beginn.
+Die Rechte setzt die Datenbank durch (RLS): Trainer verwalten nur ihr Team, Spieler sehen nur ihr Team und ändern nur ihre eigene Anmeldung, und das nur bis 2 Stunden vor Beginn. Für echte E-Mails braucht Supabase einen eigenen SMTP-Dienst (der eingebaute ist stark limitiert).
 
 ## Supabase lokal (empfohlen zum Ausprobieren)
 
@@ -122,3 +138,4 @@ Die App ist eine PWA. Im Produktionsbuild (`npm run build && npm start`, bzw. au
 
 - `DECISIONS.md` – getroffene Entscheidungen und Annahmen
 - `NEXT_STEPS.md` – sinnvolle nächste Schritte
+- `ZUSAMMENFASSUNG.md` – was in Teil 2 neu ist, was getestet ist und was nicht
