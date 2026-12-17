@@ -8,6 +8,7 @@ import { NEWCOMER_PREFIX, VIEWER_COOKIE, resetMockDb } from "@/lib/data/mock-rep
 import { FOCUS_OPTIONS } from "@/lib/labels";
 import { weeklyDates } from "@/lib/series";
 import { randomCode } from "@/lib/codes";
+import { parseExerciseForm } from "@/lib/exercise-input";
 import type { AttendanceStatus, Focus, PlanTemplate, PlayerRole, SavedPlanItem } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false, error: string };
@@ -310,6 +311,38 @@ export async function deleteTemplateAction(templateId: string): Promise<ActionRe
     const viewer = await repo.getViewer();
     if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Vorlagen löschen.");
     await repo.deleteTemplate(templateId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+/** Extra 3: eigene Übung fürs Team anlegen */
+export async function createExerciseAction(
+  _prev: (ActionResult & { errors?: string[]; createdName?: string }) | null,
+  formData: FormData,
+): Promise<ActionResult & { errors?: string[]; createdName?: string }> {
+  try {
+    const repo = getRepository();
+    const viewer = await repo.getViewer();
+    if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Übungen hinzufügen.");
+    const parsed = parseExerciseForm(formData);
+    if (!parsed.ok) return { ok: false, error: "Bitte die markierten Angaben prüfen.", errors: parsed.errors };
+    const exercise = await repo.createExercise(viewer.teamId, parsed.input);
+    invalidate();
+    return { ok: true, createdName: exercise.name };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+export async function deleteExerciseAction(exerciseId: string): Promise<ActionResult> {
+  try {
+    const repo = getRepository();
+    const viewer = await repo.getViewer();
+    if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Übungen löschen.");
+    await repo.deleteExercise(exerciseId);
+    invalidate();
     return { ok: true };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };

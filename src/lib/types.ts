@@ -30,6 +30,8 @@ export interface Exercise {
   area: IceArea;
   /** Optional: Übungen derselben Familie (z. B. Penalty-Varianten) kommen nicht im selben Plan vor */
   family?: string;
+  /** Gesetzt bei eigenen Übungen eines Teams (Extra 3); globale Übungen haben keinen Wert */
+  teamId?: string | null;
 }
 
 export type PlayerRole = "skater" | "goalie";

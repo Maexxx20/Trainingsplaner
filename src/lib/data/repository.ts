@@ -13,6 +13,7 @@ import type {
   Training,
   Viewer,
 } from "../types";
+import type { ExerciseInput } from "../exercise-input";
 
 export interface NewTraining {
   date: string;
@@ -76,6 +77,11 @@ export interface Repository {
   listExercises(): Promise<Exercise[]>;
   getPlan(trainingId: string): Promise<SavedPlan | null>;
   savePlan(plan: Omit<SavedPlan, "updatedAt">): Promise<void>;
+
+  // Eigene Übungen (Extra 3, nur Trainer)
+  createExercise(teamId: string, input: ExerciseInput): Promise<Exercise>;
+  /** Löscht eine eigene Übung; schlägt fehl, wenn sie in einem gespeicherten Plan steckt */
+  deleteExercise(exerciseId: string): Promise<void>;
 
   // Vorlagen (nur Trainer)
   listTemplates(teamId: string): Promise<PlanTemplate[]>;

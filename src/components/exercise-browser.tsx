@@ -7,10 +7,12 @@ import { ExerciseCard } from "./exercise-card";
 
 type FocusFilter = Exclude<Focus, "mixed"> | "all";
 
-export function ExerciseBrowser({ exercises }: { exercises: Exercise[] }) {
+export function ExerciseBrowser({ exercises, canManage = false }: { exercises: Exercise[]; canManage?: boolean }) {
   const [focus, setFocus] = useState<FocusFilter>("all");
   const [category, setCategory] = useState<ExerciseCategory | "all">("all");
   const [query, setQuery] = useState("");
+  const [ownOnly, setOwnOnly] = useState(false);
+  const hasOwn = exercises.some((e) => e.teamId);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -18,9 +20,10 @@ export function ExerciseBrowser({ exercises }: { exercises: Exercise[] }) {
       (e) =>
         (focus === "all" || e.focus.includes(focus)) &&
         (category === "all" || e.category === category) &&
+        (!ownOnly || !hasOwn || !!e.teamId) &&
         (!q || e.name.toLowerCase().includes(q) || e.description.toLowerCase().includes(q)),
     );
-  }, [exercises, focus, category, query]);
+  }, [exercises, focus, category, query, ownOnly, hasOwn]);
 
   const focusTags = FOCUS_OPTIONS.filter((f): f is Exclude<Focus, "mixed"> => f !== "mixed");
 
@@ -51,6 +54,11 @@ export function ExerciseBrowser({ exercises }: { exercises: Exercise[] }) {
                 {CATEGORY_LABELS[c]}
               </FilterButton>
             ))}
+            {hasOwn && (
+              <FilterButton active={ownOnly} onClick={() => setOwnOnly((v) => !v)}>
+                Nur eigene
+              </FilterButton>
+            )}
           </div>
         </div>
         <div>
@@ -80,6 +88,7 @@ export function ExerciseBrowser({ exercises }: { exercises: Exercise[] }) {
               setFocus("all");
               setCategory("all");
               setQuery("");
+              setOwnOnly(false);
             }}
           >
             Filter zurücksetzen
@@ -88,7 +97,7 @@ export function ExerciseBrowser({ exercises }: { exercises: Exercise[] }) {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {filtered.map((e) => (
-            <ExerciseCard key={e.id} exercise={e} />
+            <ExerciseCard key={e.id} exercise={e} canDelete={canManage && !!e.teamId} />
           ))}
         </div>
       )}

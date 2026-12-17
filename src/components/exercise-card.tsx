@@ -1,3 +1,4 @@
+import { DeleteExerciseButton } from "./delete-exercise";
 import type { Exercise } from "@/lib/types";
 import { AREA_LABELS, CATEGORY_LABELS, FOCUS_LABELS } from "@/lib/labels";
 import { IntensityDots } from "./intensity-dots";
@@ -31,19 +32,21 @@ export function FocusChips({ exercise }: { exercise: Exercise }) {
   );
 }
 
-export function ExerciseCard({ exercise }: { exercise: Exercise }) {
+export function ExerciseCard({ exercise, canDelete = false }: { exercise: Exercise; canDelete?: boolean }) {
   return (
-    <article className="card flex flex-col gap-3 p-4">
+    <article className={`card flex flex-col gap-3 p-4 ${exercise.teamId ? "border-ice-200" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-semibold leading-snug text-slate-900">{exercise.name}</h3>
-        <span className="chip shrink-0 border-slate-200 bg-slate-50 text-slate-600">
-          {CATEGORY_LABELS[exercise.category]}
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="chip border-slate-200 bg-slate-50 text-slate-600">{CATEGORY_LABELS[exercise.category]}</span>
+          {exercise.teamId && <span className="chip border-ice-200 bg-ice-50 text-ice-700">Eigene Übung</span>}
         </span>
       </div>
       <p className="text-sm leading-relaxed text-slate-700">{exercise.description}</p>
       <div className="mt-auto space-y-2">
         <FocusChips exercise={exercise} />
         <ExerciseMeta exercise={exercise} />
+        {canDelete && <DeleteExerciseButton exerciseId={exercise.id} name={exercise.name} />}
       </div>
     </article>
   );

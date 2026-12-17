@@ -173,3 +173,13 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - Vorlagen gehören dem **Team**, nicht einer Person: Alle Trainer des Teams sehen und nutzen sie, Spieler sehen sie nicht (Tabelle `plan_templates`, RLS, 9 pgTAP-Tests in `supabase/tests/extras.test.sql`).
 - Die Übungen stehen als JSON-Liste in der Vorlage, ohne Fremdschlüssel. Wird eine eigene Übung später gelöscht, bleibt die Vorlage brauchbar; die fehlende Übung wird beim Laden übersprungen und gemeldet.
 - Wer einen Plan aus einer Vorlage speichert, bekommt im Plan `generator = "template"`.
+
+## Extra 3 – Eigene Übungen
+
+- Auf **Übungen** sehen Trainer "+ Eigene Übung hinzufügen": Name, Beschreibung, Kategorie, Fläche, Spielerzahl von/bis, Dauer von/bis, nötige Goalies, Intensität und Fokus-Tags. Eigene Übungen tragen das Etikett "Eigene Übung", lassen sich mit "Nur eigene" filtern und vom Trainer löschen.
+- **Sichtbarkeit:** Nur das eigene Team (Trainer und Spieler) sieht die Übung. Die Tabelle `exercises` hatte schon `team_id` und passende RLS-Regeln; neu sind 9 pgTAP-Tests dazu (fremdes Team sieht/ändert nichts, Spieler legen nichts an, niemand legt globale Übungen an).
+- Der **Generator, die KI und die Vorlagen** verwenden eigene Übungen automatisch, weil sie dieselbe Liste bekommen. Eigene Übungen haben keine "Familie"; ähnliche Übungen erkennt der Generator also nur, wenn es dieselbe Übung ist.
+- **Bearbeiten** gibt es bewusst noch nicht: Löschen und neu anlegen reicht für den Anfang und vermeidet Fragen wie "ändert sich ein gespeicherter Plan mit?".
+- **Löschen** ist gesperrt, wenn die Übung in einem gespeicherten Plan steckt (Fremdschlüssel in der Datenbank, gleiche Regel im Demo-Modus). Der Trainer bekommt dann eine klare Meldung. In Vorlagen darf sie fehlen.
+- Prüfung der Eingaben in `src/lib/exercise-input.ts` (4 Tests). Das Formular schickt ohne automatisches Zurücksetzen ab, damit bei einem Fehler nichts verloren geht.
+- **Mit lokaler Supabase durchgeklickt** (375 px): Trainer A legt Übung an, Spieler A sieht sie ohne Lösch-Knopf, Trainer B sieht weder Übung noch Vorlage von Team A, Statistik lädt, ohne API-Key kein KI-Knopf, Trainer A löscht die Übung.

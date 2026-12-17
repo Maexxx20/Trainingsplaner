@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
+import type { ExerciseInput } from "../exercise-input";
 import type {
   Attendance,
   AttendanceStatus,
@@ -85,6 +86,7 @@ const mapExercise = (r: any): Exercise => ({
   intensity: r.intensity,
   area: r.area,
   family: r.family ?? undefined,
+  teamId: r.team_id ?? null,
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -415,6 +417,43 @@ export class SupabaseRepository implements Repository {
         ),
       );
     }
+  }
+
+  async createExercise(teamId: string, input: ExerciseInput): Promise<Exercise> {
+    const sb = await this.client();
+    const row = check(
+      await sb
+        .from("exercises")
+        .insert({
+          id: `team-${crypto.randomUUID().slice(0, 8)}`,
+          team_id: teamId,
+          name: input.name,
+          description: input.description,
+          focus: input.focus,
+          category: input.category,
+          min_players: input.minPlayers,
+          max_players: input.maxPlayers,
+          goalies_required: input.goalies,
+          duration_min: input.durationMin,
+          duration_max: input.durationMax,
+          intensity: input.intensity,
+          area: input.area,
+        })
+        .select("*")
+        .single(),
+    );
+    if (!row) throw new Error("Übung konnte nicht gespeichert werden.");
+    return mapExercise(row);
+  }
+
+  async deleteExercise(exerciseId: string) {
+    const sb = await this.client();
+    const res = await sb.from("exercises").delete().eq("id", exerciseId).not("team_id", "is", null).select("id");
+    if (res.error?.code === "23503") {
+      throw new Error("Diese Übung steckt in einem gespeicherten Plan und kann nicht gelöscht werden.");
+    }
+    const rows = check(res);
+    if (!rows || rows.length === 0) throw new Error("Nur eigene Übungen deines Teams können gelöscht werden.");
   }
 
   async listTemplates(teamId: string): Promise<PlanTemplate[]> {

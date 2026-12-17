@@ -1,8 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
+import type { ExerciseInput } from "../exercise-input";
 import { createMockDb, MOCK_COACH_USER, type MockDb, type MockPlayer } from "./mock-seed";
-import type { AttendanceStatus, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
+import type { AttendanceStatus, Exercise, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
 import { isRegistrationOpen, toZoned } from "../time";
 import { normalizeCode, randomCode } from "../codes";
 
@@ -298,7 +299,28 @@ export class MockRepository implements Repository {
   // ------------------------------------------------------------------ Übungen und Pläne
 
   async listExercises() {
-    return clone(db().exercises);
+    // Globale Übungen plus die eigenen des Teams (wie RLS in Supabase)
+    const teamId = (await this.getViewer())?.teamId;
+    return clone(db().exercises.filter((e) => !e.teamId || e.teamId === teamId));
+  }
+
+  async createExercise(teamId: string, input: ExerciseInput) {
+    await this.requireCoach(teamId);
+    const d = db();
+    const exercise: Exercise = { ...clone(input), id: `team-${randomCode(8).toLowerCase()}`, teamId };
+    d.exercises.push(exercise);
+    return clone(exercise);
+  }
+
+  async deleteExercise(exerciseId: string) {
+    const d = db();
+    const e = d.exercises.find((x) => x.id === exerciseId);
+    if (!e?.teamId) throw new Error("Nur eigene Übungen deines Teams können gelöscht werden.");
+    await this.requireCoach(e.teamId);
+    if (d.plans.some((p) => p.items.some((i) => i.exerciseId === exerciseId))) {
+      throw new Error("Diese Übung steckt in einem gespeicherten Plan und kann nicht gelöscht werden.");
+    }
+    d.exercises = d.exercises.filter((x) => x.id !== exerciseId);
   }
 
   async getPlan(trainingId: string) {

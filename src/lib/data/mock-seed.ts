@@ -220,7 +220,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
     players,
     trainings,
     attendance,
-    exercises: EXERCISES,
+    exercises: [...EXERCISES],
     plans: [],
     templates: [],
     nextId: 100,
