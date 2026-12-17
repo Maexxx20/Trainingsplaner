@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { NewTraining, PlayerPatch, Repository } from "./repository";
 import { createMockDb, MOCK_COACH_USER, type MockDb, type MockPlayer } from "./mock-seed";
-import type { AttendanceStatus, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
+import type { AttendanceStatus, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
 import { isRegistrationOpen, toZoned } from "../time";
 import { normalizeCode, randomCode } from "../codes";
 
@@ -313,6 +313,36 @@ export class MockRepository implements Repository {
     await this.requireCoach(t.teamId);
     d.plans = d.plans.filter((p) => p.trainingId !== plan.trainingId);
     d.plans.push({ ...clone(plan), updatedAt: new Date().toISOString() });
+  }
+
+  async listTemplates(teamId: string) {
+    await this.requireCoach(teamId);
+    return clone(
+      db()
+        .templates.filter((t) => t.teamId === teamId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    );
+  }
+
+  async createTemplate(teamId: string, input: Omit<PlanTemplate, "id" | "teamId" | "createdAt">) {
+    await this.requireCoach(teamId);
+    const d = db();
+    const template: PlanTemplate = {
+      ...clone(input),
+      id: `tpl-${d.nextId++}`,
+      teamId,
+      createdAt: new Date().toISOString(),
+    };
+    d.templates.push(template);
+    return clone(template);
+  }
+
+  async deleteTemplate(templateId: string) {
+    const d = db();
+    const t = d.templates.find((x) => x.id === templateId);
+    if (!t) return;
+    await this.requireCoach(t.teamId);
+    d.templates = d.templates.filter((x) => x.id !== templateId);
   }
 }
 

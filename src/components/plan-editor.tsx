@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { storeOfflinePlan } from "@/lib/offline-plan";
-import type { Exercise, Focus, SavedPlan, Training } from "@/lib/types";
+import type { Exercise, Focus, PlanTemplate, SavedPlan, Training } from "@/lib/types";
+import { applyTemplate } from "@/lib/templates";
 import {
   adjustDuration,
   getGenerator,
@@ -16,7 +17,7 @@ import {
   type PlanItem,
 } from "@/lib/generator";
 import { CATEGORY_LABELS, FOCUS_LABELS, FOCUS_OPTIONS, AREA_LABELS } from "@/lib/labels";
-import { savePlanAction } from "@/app/actions";
+import { createTemplateAction, deleteTemplateAction, savePlanAction } from "@/app/actions";
 import { IntensityDots } from "./intensity-dots";
 
 interface Props {
@@ -28,6 +29,8 @@ interface Props {
   savedPlan: SavedPlan | null;
   /** Ist die KI-Variante eingerichtet (ANTHROPIC_API_KEY auf dem Server gesetzt)? */
   aiEnabled?: boolean;
+  /** Vorlagen des Teams (Extra 2) */
+  templates?: PlanTemplate[];
 }
 
 interface EditorPlan {
@@ -59,7 +62,7 @@ function clock(start: string, plusMinutes: number): string {
   return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
-export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false }: Props) {
+export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan, aiEnabled = false, templates: initialTemplates = [] }: Props) {
   const [fieldPlayers, setFieldPlayers] = useState(savedPlan?.fieldPlayers ?? counts.skaters);
   const [goalies, setGoalies] = useState(savedPlan?.goalies ?? counts.goalies);
   const [iceTime, setIceTime] = useState(savedPlan?.iceTimeMinutes ?? training.iceTimeMinutes);
@@ -74,6 +77,11 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
   const [saving, startSaving] = useTransition();
   const [note, setNote] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [templates, setTemplates] = useState<PlanTemplate[]>(initialTemplates);
+  const [templateId, setTemplateId] = useState(initialTemplates[0]?.id ?? "");
+  const [templateName, setTemplateName] = useState<string | null>(null);
+  const [templateMsg, setTemplateMsg] = useState<string | null>(null);
+  const [templatePending, startTemplate] = useTransition();
 
   const markDirty = () => setSaveState((s) => (s === "saved" ? "dirty" : s));
   const changeFieldPlayers = (v: number) => (setFieldPlayers(v), markDirty());
@@ -155,6 +163,66 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
     } finally {
       setThinking(false);
     }
+  };
+
+  const loadTemplate = () => {
+    const tpl = templates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setError(null);
+    setSwapIndex(null);
+    let r = applyTemplate(tpl, exercises, iceTime);
+    let iceNote: string | null = null;
+    if (r.unfitted) {
+      // Passt nicht in die gewählte Eiszeit: Eiszeit der Vorlage übernehmen (bleibt änderbar).
+      iceNote = `Die Übungen passen nicht in ${iceTime} Minuten. Eiszeit auf ${tpl.iceTimeMinutes} Minuten gesetzt wie in der Vorlage.`;
+      r = applyTemplate(tpl, exercises, tpl.iceTimeMinutes);
+      setIceTime(tpl.iceTimeMinutes);
+    }
+    if (r.items.length === 0) {
+      setError("Die Übungen dieser Vorlage gibt es nicht mehr.");
+      return;
+    }
+    const warnings: string[] = [];
+    if (r.missing) warnings.push(`${r.missing} Übung(en) der Vorlage gibt es nicht mehr.`);
+    if (r.adjusted) warnings.push(`Die Vorlage war für ${tpl.iceTimeMinutes} Minuten, die Dauern wurden angepasst.`);
+    if (iceNote) warnings.push(iceNote);
+    if (r.unfitted) warnings.push("Die Übungen der Vorlage passen nicht genau in die Eiszeit. Bitte Dauern anpassen.");
+    setFocus(tpl.focus);
+    setPlan({ items: r.items, seed: null, warnings, generator: "template" });
+    setSaveState("dirty");
+    setNotice(`Vorlage „${tpl.name}“ geladen.`);
+  };
+
+  const saveTemplate = () => {
+    if (!plan || !templateName?.trim()) return;
+    setTemplateMsg(null);
+    startTemplate(async () => {
+      const r = await createTemplateAction({
+        name: templateName,
+        focus,
+        iceTimeMinutes: iceTime,
+        items: plan.items.map((i) => ({ exerciseId: i.exercise.id, durationMinutes: i.durationMinutes })),
+      });
+      if (r.ok) {
+        setTemplates((list) => [r.template, ...list]);
+        setTemplateId(r.template.id);
+        setTemplateName(null);
+        setTemplateMsg(`Als Vorlage „${r.template.name}“ gespeichert.`);
+      } else setTemplateMsg(r.error);
+    });
+  };
+
+  const removeTemplate = () => {
+    const tpl = templates.find((t) => t.id === templateId);
+    if (!tpl || !window.confirm(`Vorlage „${tpl.name}“ löschen?`)) return;
+    startTemplate(async () => {
+      const r = await deleteTemplateAction(tpl.id);
+      if (r.ok) {
+        const rest = templates.filter((t) => t.id !== tpl.id);
+        setTemplates(rest);
+        setTemplateId(rest[0]?.id ?? "");
+      } else setTemplateMsg(r.error);
+    });
   };
 
   const save = () => {
@@ -267,6 +335,31 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
             </button>
           )}
         </div>
+        {templates.length > 0 && (
+          <div className="border-t border-slate-100 pt-3">
+            <label className="label" htmlFor="template">Oder eine Vorlage verwenden</label>
+            <div className="flex flex-wrap gap-2">
+              <select
+                id="template"
+                className="input min-w-0 flex-1 basis-48"
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value)}
+              >
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} · {t.iceTimeMinutes} Min. · {FOCUS_LABELS[t.focus]}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn-secondary" onClick={loadTemplate} disabled={!templateId || thinking}>
+                Laden
+              </button>
+              <button type="button" className="btn-ghost text-sm text-rose-700" onClick={removeTemplate} disabled={templatePending}>
+                Löschen
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
             <p className="font-semibold">Kein Plan möglich</p>
@@ -310,6 +403,43 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
           </div>
 
           {saveError && <p role="alert" className="no-print text-sm text-rose-700">{saveError}</p>}
+          {!benchView && (
+            <div className="no-print">
+              {templateName === null ? (
+                <button type="button" className="text-sm font-medium text-ice-700 hover:underline" onClick={() => (setTemplateName(""), setTemplateMsg(null))}>
+                  + Als Vorlage speichern
+                </button>
+              ) : (
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveTemplate();
+                  }}
+                >
+                  <div className="min-w-0 flex-1 basis-48">
+                    <label className="label" htmlFor="template-name">Name der Vorlage</label>
+                    <input
+                      id="template-name"
+                      className="input"
+                      maxLength={60}
+                      autoFocus
+                      placeholder="z. B. Dienstag Passspiel"
+                      value={templateName}
+                      onChange={(e) => setTemplateName(e.target.value)}
+                    />
+                  </div>
+                  <button className="btn-primary" disabled={templatePending || !templateName.trim()}>
+                    {templatePending ? "Speichern …" : "Vorlage speichern"}
+                  </button>
+                  <button type="button" className="btn-ghost" onClick={() => setTemplateName(null)}>
+                    Abbrechen
+                  </button>
+                </form>
+              )}
+              {templateMsg && <p className="mt-1 text-sm text-slate-600" role="status">{templateMsg}</p>}
+            </div>
+          )}
           {saveState === "saved" && !benchView && (
             <p className="no-print text-sm text-slate-500">
               Auf diesem Gerät auch ohne Empfang lesbar:{" "}

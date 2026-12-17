@@ -7,6 +7,7 @@ import type {
   Focus,
   Player,
   PlayerRole,
+  PlanTemplate,
   SavedPlan,
   Team,
   Training,
@@ -75,4 +76,9 @@ export interface Repository {
   listExercises(): Promise<Exercise[]>;
   getPlan(trainingId: string): Promise<SavedPlan | null>;
   savePlan(plan: Omit<SavedPlan, "updatedAt">): Promise<void>;
+
+  // Vorlagen (nur Trainer)
+  listTemplates(teamId: string): Promise<PlanTemplate[]>;
+  createTemplate(teamId: string, input: Omit<PlanTemplate, "id" | "teamId" | "createdAt">): Promise<PlanTemplate>;
+  deleteTemplate(templateId: string): Promise<void>;
 }

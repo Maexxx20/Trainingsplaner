@@ -165,3 +165,11 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Definition:** Prozent = angemeldet ("dabei") geteilt durch alle Trainings im Zeitraum, die schon begonnen haben. Keine Antwort zählt als nicht dabei. Es gibt keine separate Anwesenheitskontrolle; die Anmeldung gilt als Teilnahme.
 - **Einschränkung:** Es gibt noch kein Beitrittsdatum pro Spieler. Wer erst vor zwei Wochen beigetreten ist, wird über den ganzen Zeitraum gerechnet und hat deshalb einen tieferen Wert. Die Seite sagt das. Entfernte Spieler erscheinen nicht.
 - Die Berechnung ist eine reine Funktion (`src/lib/stats.ts`, 6 Tests). Im Demo-Modus gibt es dafür neu vergangene Trainings der letzten 12 Wochen mit Anmeldungen.
+
+## Extra 2 – Vorlagen
+
+- Unter jedem Plan gibt es "+ Als Vorlage speichern" (Name, z. B. "Dienstag Passspiel"). Gespeichert werden Übungen, Reihenfolge, Dauern, Fokus und Eiszeit. In den Plan-Einstellungen erscheint dann "Oder eine Vorlage verwenden" mit Laden und Löschen.
+- **Laden auf ein anderes Training:** Ist die Eiszeit anders, werden die Minuten proportional verteilt und auf die erlaubten Spannen der Übungen gebracht (`src/lib/templates.ts`, 4 Tests). Geht das nicht (z. B. 75-Minuten-Vorlage auf 45 Minuten), übernimmt der Editor die Eiszeit der Vorlage und sagt das; das Feld bleibt änderbar. Passt eine Übung nicht zur heutigen Gruppe (z. B. Goalie-Übung ohne Goalie), zeigt die normale Prüfung den Hinweis, und der Trainer tauscht die Übung.
+- Vorlagen gehören dem **Team**, nicht einer Person: Alle Trainer des Teams sehen und nutzen sie, Spieler sehen sie nicht (Tabelle `plan_templates`, RLS, 9 pgTAP-Tests in `supabase/tests/extras.test.sql`).
+- Die Übungen stehen als JSON-Liste in der Vorlage, ohne Fremdschlüssel. Wird eine eigene Übung später gelöscht, bleibt die Vorlage brauchbar; die fehlende Übung wird beim Laden übersprungen und gemeldet.
+- Wer einen Plan aus einer Vorlage speichert, bekommt im Plan `generator = "template"`.

@@ -30,11 +30,12 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
 
   const team = await repo.getTeam(viewer.teamId);
   const tz = team?.timezone ?? "Europe/Zurich";
-  const [players, attendance, exercises, savedPlan] = await Promise.all([
+  const [players, attendance, exercises, savedPlan, templates] = await Promise.all([
     repo.listPlayers(viewer.teamId),
     repo.listAttendance([training.id]),
     repo.listExercises(),
     repo.getPlan(training.id),
+    repo.listTemplates(viewer.teamId),
   ]);
   const s = summarizeAttendance(training, players, attendance);
 
@@ -53,6 +54,7 @@ async function Plan({ params }: { params: Promise<{ id: string }> }) {
         exercises={exercises}
         savedPlan={savedPlan}
         aiEnabled={aiAvailable()}
+        templates={templates}
       />
     </div>
   );

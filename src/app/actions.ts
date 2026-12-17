@@ -8,7 +8,7 @@ import { NEWCOMER_PREFIX, VIEWER_COOKIE, resetMockDb } from "@/lib/data/mock-rep
 import { FOCUS_OPTIONS } from "@/lib/labels";
 import { weeklyDates } from "@/lib/series";
 import { randomCode } from "@/lib/codes";
-import type { AttendanceStatus, Focus, PlayerRole, SavedPlanItem } from "@/lib/types";
+import type { AttendanceStatus, Focus, PlanTemplate, PlayerRole, SavedPlanItem } from "@/lib/types";
 
 export type ActionResult = { ok: true } | { ok: false, error: string };
 
@@ -264,6 +264,52 @@ export async function savePlanAction(payload: SavePlanPayload): Promise<ActionRe
     if (payload.items.some((i) => !exercises.has(i.exerciseId))) throw new Error("Unbekannte Übung im Plan.");
     await repo.savePlan(payload);
     invalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+export interface TemplatePayload {
+  name: string;
+  focus: Focus;
+  iceTimeMinutes: number;
+  items: { exerciseId: string; durationMinutes: number }[];
+}
+
+/** Extra 2: aktuellen Plan als Vorlage für das eigene Team speichern */
+export async function createTemplateAction(
+  payload: TemplatePayload,
+): Promise<{ ok: true; template: PlanTemplate } | { ok: false; error: string }> {
+  try {
+    const repo = getRepository();
+    const viewer = await repo.getViewer();
+    if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Vorlagen speichern.");
+    const name = String(payload.name ?? "").trim().slice(0, 60);
+    if (!name) throw new Error("Bitte einen Namen für die Vorlage eingeben.");
+    if (!FOCUS_OPTIONS.includes(payload.focus)) throw new Error("Unbekannter Fokus.");
+    const items = (payload.items ?? []).filter((i) => Number.isInteger(i.durationMinutes) && i.durationMinutes > 0);
+    if (items.length === 0 || items.length > 30) throw new Error("Die Vorlage braucht mindestens eine Übung.");
+    const known = new Set((await repo.listExercises()).map((e) => e.id));
+    if (items.some((i) => !known.has(i.exerciseId))) throw new Error("Unbekannte Übung in der Vorlage.");
+    const template = await repo.createTemplate(viewer.teamId, {
+      name,
+      focus: payload.focus,
+      iceTimeMinutes: Math.min(180, Math.max(15, Math.round(payload.iceTimeMinutes))),
+      items: items.map((i) => ({ exerciseId: i.exerciseId, durationMinutes: i.durationMinutes })),
+    });
+    return { ok: true, template };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
+export async function deleteTemplateAction(templateId: string): Promise<ActionResult> {
+  try {
+    const repo = getRepository();
+    const viewer = await repo.getViewer();
+    if (viewer?.kind !== "coach") throw new Error("Nur Trainer können Vorlagen löschen.");
+    await repo.deleteTemplate(templateId);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };

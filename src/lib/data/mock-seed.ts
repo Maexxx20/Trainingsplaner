@@ -1,6 +1,6 @@
 import { EXERCISES } from "../../../data/exercises";
 import { addDays, toZoned } from "../time";
-import type { Attendance, Coach, CurrentUser, Exercise, Player, SavedPlan, Team, Training } from "../types";
+import type { Attendance, Coach, CurrentUser, Exercise, Player, PlanTemplate, SavedPlan, Team, Training } from "../types";
 
 export interface MockPlayer extends Player {
   userId: string | null;
@@ -17,6 +17,7 @@ export interface MockDb {
   attendance: Attendance[];
   exercises: Exercise[];
   plans: SavedPlan[];
+  templates: PlanTemplate[];
   nextId: number;
 }
 
@@ -221,6 +222,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
     attendance,
     exercises: EXERCISES,
     plans: [],
+    templates: [],
     nextId: 100,
   };
 }

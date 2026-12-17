@@ -108,6 +108,17 @@ export interface SavedPlan {
   items: SavedPlanItem[];
 }
 
+/** Gespeicherter Plan als Vorlage (Extra 2) */
+export interface PlanTemplate {
+  id: string;
+  teamId: string;
+  name: string;
+  focus: Focus;
+  iceTimeMinutes: number;
+  items: { exerciseId: string; durationMinutes: number }[];
+  createdAt: string;
+}
+
 /** Wer die App gerade benutzt */
 export type Viewer =
   | { kind: "coach"; teamId: string; name: string; userId: string; isOwner: boolean }

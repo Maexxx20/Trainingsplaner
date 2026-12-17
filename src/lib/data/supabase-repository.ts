@@ -11,6 +11,7 @@ import type {
   Exercise,
   Player,
   PlayerRole,
+  PlanTemplate,
   SavedPlan,
   Team,
   Training,
@@ -415,4 +416,51 @@ export class SupabaseRepository implements Repository {
       );
     }
   }
+
+  async listTemplates(teamId: string): Promise<PlanTemplate[]> {
+    const sb = await this.client();
+    const rows = check(
+      await sb.from("plan_templates").select("*").eq("team_id", teamId).order("created_at", { ascending: false }),
+    );
+    return (rows ?? []).map(mapTemplate);
+  }
+
+  async createTemplate(teamId: string, input: Omit<PlanTemplate, "id" | "teamId" | "createdAt">): Promise<PlanTemplate> {
+    const sb = await this.client();
+    const { data: auth } = await sb.auth.getUser();
+    const row = check(
+      await sb
+        .from("plan_templates")
+        .insert({
+          team_id: teamId,
+          name: input.name,
+          focus: input.focus,
+          ice_time_minutes: input.iceTimeMinutes,
+          items: input.items,
+          created_by: auth.user?.id ?? null,
+        })
+        .select("*")
+        .single(),
+    );
+    if (!row) throw new Error("Vorlage konnte nicht gespeichert werden.");
+    return mapTemplate(row);
+  }
+
+  async deleteTemplate(templateId: string) {
+    const sb = await this.client();
+    check(await sb.from("plan_templates").delete().eq("id", templateId));
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapTemplate(r: any): PlanTemplate {
+  return {
+    id: r.id,
+    teamId: r.team_id,
+    name: r.name,
+    focus: r.focus,
+    iceTimeMinutes: r.ice_time_minutes,
+    items: Array.isArray(r.items) ? r.items : [],
+    createdAt: r.created_at,
+  };
 }
