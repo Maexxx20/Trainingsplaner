@@ -92,7 +92,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
       iceTimeMinutes: 60,
       focus: "shooting",
       location: "Eishalle Nord",
-      notes: "Anmeldeschluss vorbei: Teilnehmerzahl steht fest.",
+      notes: null,
     },
     {
       id: "t-3",

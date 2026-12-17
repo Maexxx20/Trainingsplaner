@@ -74,3 +74,11 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Trainer darf korrigieren:** Unter "Anmeldungen von Hand korrigieren" kann der Trainer jeden Spieler an- oder abmelden, auch nach dem Anmeldeschluss.
 - Vergangene Trainings (bis 14 Tage zurück) erscheinen in einer kompakten Liste. Ein Training gilt als vergangen, wenn Beginn + Eiszeit vorbei sind.
 - Der Mock speichert im Server-Prozess. Ein Neustart von `npm run dev` setzt die Demo-Daten zurück. Die Demo-Trainings liegen relativ zu "heute", damit immer eines kurz vor Beginn (gesperrt) und mehrere offene da sind.
+
+## Phase 5 – Trainerseite für den Plan
+
+- Seite `/trainer/trainings/[id]/plan`. Feldspieler und Goalies sind mit den Anmeldungen vorbelegt, lassen sich aber von Hand überschreiben (z. B. "zwei kommen sicher noch"). Ein Hinweis zeigt, wenn die Zahlen von den Anmeldungen abweichen.
+- **Zeitleiste:** pro Übung Minute von–bis, echte Uhrzeit (aus der Startzeit), Dauer, Kategorie, Intensität, Beschreibung, Eisfläche.
+- **Bearbeiten:** ↑/↓ verschiebt, −/+ ändert die Dauer um eine Minute (die anderen gleichen aus), "Übung tauschen" zeigt passende Alternativen (Fokus-Übungen zuerst). Hinweise erscheinen, wenn der Plan durch Bearbeiten eine Regel verletzt.
+- **Bandenansicht:** blendet alle Bedienelemente aus und vergrössert die Schrift, gedacht fürs Handy an der Bande. **Drucken** nutzt `window.print()` mit eigenem Druck-CSS (Navigation und Knöpfe werden ausgeblendet, Karten nicht über Seiten umbrochen).
+- Speichern überschreibt den bisherigen Plan des Trainings. Die Server Action prüft Rolle, Summe der Minuten und Übungs-IDs.

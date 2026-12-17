@@ -1,0 +1,452 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import type { Exercise, Focus, SavedPlan, Training } from "@/lib/types";
+import {
+  adjustDuration,
+  getGenerator,
+  moveItem,
+  randomSeed,
+  replaceItem,
+  replacementOptions,
+  validatePlan,
+  withStartMinutes,
+  type PlanItem,
+} from "@/lib/generator";
+import { CATEGORY_LABELS, FOCUS_LABELS, FOCUS_OPTIONS, AREA_LABELS } from "@/lib/labels";
+import { savePlanAction } from "@/app/actions";
+import { IntensityDots } from "./intensity-dots";
+
+interface Props {
+  training: Training;
+  dateLabel: string;
+  counts: { skaters: number; goalies: number };
+  registrationOpen: boolean;
+  exercises: Exercise[];
+  savedPlan: SavedPlan | null;
+}
+
+interface EditorPlan {
+  items: PlanItem[];
+  seed: number | null;
+  warnings: string[];
+}
+
+function restore(saved: SavedPlan | null, exercises: Exercise[]): EditorPlan | null {
+  if (!saved) return null;
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const items = saved.items
+    .map((i) => ({ exercise: byId.get(i.exerciseId), durationMinutes: i.durationMinutes }))
+    .filter((i): i is { exercise: Exercise; durationMinutes: number } => !!i.exercise);
+  const missing = saved.items.length - items.length;
+  return {
+    items: withStartMinutes(items),
+    seed: saved.seed,
+    warnings: missing ? [`${missing} gespeicherte Übung(en) gibt es nicht mehr.`] : [],
+  };
+}
+
+function clock(start: string, plusMinutes: number): string {
+  const [h, m] = start.split(":").map(Number);
+  const t = h * 60 + m + plusMinutes;
+  return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
+export function PlanEditor({ training, dateLabel, counts, registrationOpen, exercises, savedPlan }: Props) {
+  const [fieldPlayers, setFieldPlayers] = useState(savedPlan?.fieldPlayers ?? counts.skaters);
+  const [goalies, setGoalies] = useState(savedPlan?.goalies ?? counts.goalies);
+  const [iceTime, setIceTime] = useState(savedPlan?.iceTimeMinutes ?? training.iceTimeMinutes);
+  const [focus, setFocus] = useState<Focus>(savedPlan?.focus ?? training.focus);
+  const [plan, setPlan] = useState<EditorPlan | null>(() => restore(savedPlan, exercises));
+  const [error, setError] = useState<string | null>(null);
+  const [swapIndex, setSwapIndex] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saved" | "dirty">(savedPlan ? "saved" : "idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [benchView, setBenchView] = useState(false);
+  const [saving, startSaving] = useTransition();
+
+  const markDirty = () => setSaveState((s) => (s === "saved" ? "dirty" : s));
+  const changeFieldPlayers = (v: number) => (setFieldPlayers(v), markDirty());
+  const changeGoalies = (v: number) => (setGoalies(v), markDirty());
+  const changeIceTime = (v: number) => (setIceTime(v), markDirty());
+
+  const countsChanged = fieldPlayers !== counts.skaters || goalies !== counts.goalies;
+
+  const issues = useMemo(
+    () => (plan ? validatePlan(plan.items, { iceTimeMinutes: iceTime, fieldPlayers, goalies }) : []),
+    [plan, iceTime, fieldPlayers, goalies],
+  );
+
+  const update = (items: PlanItem[], extra?: Partial<EditorPlan>) => {
+    setPlan((p) => (p ? { ...p, ...extra, items } : { items, seed: null, warnings: [], ...extra }));
+    setSaveState("dirty");
+    setNotice(null);
+  };
+
+  const generate = async () => {
+    setError(null);
+    setSwapIndex(null);
+    setNotice(null);
+    const result = await getGenerator().generate({
+      fieldPlayers,
+      goalies,
+      iceTimeMinutes: iceTime,
+      focus,
+      exercises,
+      seed: randomSeed(),
+    });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setPlan({ items: result.plan.items, seed: result.plan.seed, warnings: result.plan.warnings });
+    setSaveState("dirty");
+  };
+
+  const save = () => {
+    if (!plan) return;
+    setSaveError(null);
+    startSaving(async () => {
+      const r = await savePlanAction({
+        trainingId: training.id,
+        iceTimeMinutes: iceTime,
+        focus,
+        fieldPlayers,
+        goalies,
+        seed: plan.seed,
+        generator: getGenerator().id,
+        items: plan.items.map((i) => ({
+          exerciseId: i.exercise.id,
+          startMinute: i.startMinute,
+          durationMinutes: i.durationMinutes,
+        })),
+      });
+      if (r.ok) setSaveState("saved");
+      else setSaveError(r.error);
+    });
+  };
+
+  const totalPlanned = plan?.items.reduce((s, i) => s + i.durationMinutes, 0) ?? 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Eingaben */}
+      <section className="no-print card space-y-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Einstellungen</h2>
+          <p className="text-sm text-slate-500">
+            Angemeldet: {counts.skaters} Feldspieler, {counts.goalies} {counts.goalies === 1 ? "Goalie" : "Goalies"}
+            {registrationOpen ? " (Anmeldungen laufen noch)" : " (definitiv)"}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <NumberField label="Feldspieler" value={fieldPlayers} min={0} max={40} onChange={changeFieldPlayers} />
+          <NumberField label="Goalies" value={goalies} min={0} max={4} onChange={changeGoalies} />
+          <NumberField label="Eiszeit (Min.)" value={iceTime} min={15} max={180} step={5} onChange={changeIceTime} />
+          <div>
+            <label className="label" htmlFor="focus">Fokus</label>
+            <select id="focus" className="input" value={focus} onChange={(e) => (setFocus(e.target.value as Focus), markDirty())}>
+              {FOCUS_OPTIONS.map((f) => (
+                <option key={f} value={f}>{FOCUS_LABELS[f]}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {countsChanged && (
+          <p className="text-sm text-amber-700">
+            Die Zahlen weichen von den Anmeldungen ab.{" "}
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => {
+                changeFieldPlayers(counts.skaters);
+                changeGoalies(counts.goalies);
+              }}
+            >
+              Anmeldungen übernehmen
+            </button>
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary" onClick={generate}>
+            {plan ? "↻ Neu generieren" : "Plan erstellen"}
+          </button>
+        </div>
+        {error && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <p className="font-semibold">Kein Plan möglich</p>
+            <p>{error}</p>
+          </div>
+        )}
+      </section>
+
+      {!plan && !error && (
+        <div className="no-print card p-8 text-center text-slate-600">
+          <p className="font-semibold text-slate-800">Noch kein Plan für dieses Training</p>
+          <p className="mt-1 text-sm">
+            Prüfe die Zahlen oben und tippe auf „Plan erstellen“. Der Plan passt sich an Spieler, Goalies, Eiszeit und
+            Fokus an.
+          </p>
+        </div>
+      )}
+
+      {plan && (
+        <section className="space-y-4">
+          {/* Kopf für Druck und Bande */}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">Trainingsplan · {dateLabel}</h2>
+              <p className="text-sm text-slate-600">
+                {training.startTime} Uhr · {iceTime} Min. · {fieldPlayers} Feldspieler, {goalies}{" "}
+                {goalies === 1 ? "Goalie" : "Goalies"} · Fokus {FOCUS_LABELS[focus]}
+              </p>
+            </div>
+            <div className="no-print flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setBenchView((v) => !v)}>
+                {benchView ? "Bearbeiten" : "Bandenansicht"}
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => window.print()}>
+                Drucken
+              </button>
+              <button type="button" className="btn-primary" onClick={save} disabled={saving || saveState === "saved"}>
+                {saving ? "Speichern …" : saveState === "saved" ? "✓ Gespeichert" : "Plan speichern"}
+              </button>
+            </div>
+          </div>
+
+          {saveError && <p role="alert" className="no-print text-sm text-rose-700">{saveError}</p>}
+          {notice && <p className="no-print text-sm text-amber-700">{notice}</p>}
+
+          {(plan.warnings.length > 0 || issues.length > 0) && !benchView && (
+            <ul className="no-print space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {[...plan.warnings, ...issues].map((w) => (
+                <li key={w}>• {w}</li>
+              ))}
+            </ul>
+          )}
+
+          <ol className="space-y-3">
+            {plan.items.map((item, index) => (
+              <li key={`${item.exercise.id}-${index}`} className="card print-avoid-break overflow-hidden">
+                <div className="flex">
+                  <div
+                    className={`flex w-20 shrink-0 flex-col items-center justify-center border-r border-slate-100 px-2 py-3 text-center sm:w-24 ${
+                      item.exercise.category === "warmup" || item.exercise.category === "cooldown"
+                        ? "bg-slate-50"
+                        : item.exercise.category === "game"
+                          ? "bg-amber-50"
+                          : "bg-ice-50"
+                    }`}
+                  >
+                    <span className={`font-bold tabular-nums text-slate-900 ${benchView ? "text-xl" : "text-lg"}`}>
+                      {item.startMinute}–{item.startMinute + item.durationMinutes}′
+                    </span>
+                    <span className="text-xs tabular-nums text-slate-500">
+                      {clock(training.startTime, item.startMinute)}
+                    </span>
+                    <span className="mt-1 text-xs font-medium text-slate-600">{item.durationMinutes} Min.</span>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2 p-3 sm:p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className={`font-semibold text-slate-900 ${benchView ? "text-lg" : ""}`}>{item.exercise.name}</h3>
+                      <span className="chip border-slate-200 bg-white text-slate-600">
+                        {CATEGORY_LABELS[item.exercise.category]}
+                      </span>
+                      <IntensityDots value={item.exercise.intensity} />
+                    </div>
+                    <p className={`leading-relaxed text-slate-700 ${benchView ? "text-base" : "text-sm"}`}>
+                      {item.exercise.description}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {AREA_LABELS[item.exercise.area]}
+                      {item.exercise.focus.length > 0 && ` · ${item.exercise.focus.map((f) => FOCUS_LABELS[f]).join(", ")}`}
+                    </p>
+
+                    {!benchView && (
+                      <div className="no-print flex flex-wrap items-center gap-1.5 pt-1">
+                        <IconButton
+                          label="Nach oben"
+                          disabled={index === 0}
+                          onClick={() => update(moveItem(plan.items, index, index - 1))}
+                        >
+                          ↑
+                        </IconButton>
+                        <IconButton
+                          label="Nach unten"
+                          disabled={index === plan.items.length - 1}
+                          onClick={() => update(moveItem(plan.items, index, index + 1))}
+                        >
+                          ↓
+                        </IconButton>
+                        <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden />
+                        <IconButton
+                          label="Eine Minute kürzer"
+                          disabled={item.durationMinutes <= item.exercise.durationMin}
+                          onClick={() => {
+                            const next = adjustDuration(plan.items, index, -1);
+                            if (next) update(next);
+                            else setNotice("Die anderen Übungen können die Minute nicht aufnehmen.");
+                          }}
+                        >
+                          −
+                        </IconButton>
+                        <IconButton
+                          label="Eine Minute länger"
+                          disabled={item.durationMinutes >= item.exercise.durationMax}
+                          onClick={() => {
+                            const next = adjustDuration(plan.items, index, 1);
+                            if (next) update(next);
+                            else setNotice("Die anderen Übungen lassen sich nicht weiter kürzen.");
+                          }}
+                        >
+                          +
+                        </IconButton>
+                        <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden />
+                        <button
+                          type="button"
+                          className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          aria-expanded={swapIndex === index}
+                          onClick={() => setSwapIndex(swapIndex === index ? null : index)}
+                        >
+                          Übung tauschen
+                        </button>
+                      </div>
+                    )}
+
+                    {swapIndex === index && !benchView && (
+                      <SwapPicker
+                        options={replacementOptions(plan.items, index, { exercises, fieldPlayers, goalies, focus })}
+                        focus={focus}
+                        onCancel={() => setSwapIndex(null)}
+                        onPick={(e) => {
+                          const next = replaceItem(plan.items, index, e);
+                          if (next) {
+                            update(next);
+                            setSwapIndex(null);
+                          } else {
+                            setNotice("Diese Übung passt zeitlich nicht in den Plan.");
+                          }
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="text-right text-sm text-slate-500">
+            Total {totalPlanned} von {iceTime} Minuten
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function SwapPicker({
+  options,
+  focus,
+  onPick,
+  onCancel,
+}: {
+  options: Exercise[];
+  focus: Focus;
+  onPick: (e: Exercise) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="no-print mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-sm font-semibold text-slate-700">Ersetzen durch …</p>
+        <button type="button" className="text-sm text-slate-500 hover:underline" onClick={onCancel}>
+          Schliessen
+        </button>
+      </div>
+      {options.length === 0 ? (
+        <p className="text-sm text-slate-600">Keine andere Übung passt zu Gruppe und Zeit.</p>
+      ) : (
+        <ul className="max-h-72 space-y-1 overflow-y-auto">
+          {options.map((o) => (
+            <li key={o.id}>
+              <button
+                type="button"
+                onClick={() => onPick(o)}
+                className="flex w-full items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-left text-sm hover:bg-ice-50"
+              >
+                <span>
+                  <span className="font-medium text-slate-800">{o.name}</span>
+                  {focus !== "mixed" && (o.focus as Focus[]).includes(focus) && (
+                    <span className="ml-2 chip border-ice-200 bg-ice-50 text-ice-700">Fokus</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-xs text-slate-500">
+                  {o.durationMin}–{o.durationMax} Min.
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 text-base font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}
+
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+}) {
+  const id = `nf-${label}`;
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        className="input"
+        value={Number.isFinite(value) ? value : ""}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(e) => onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))}
+      />
+    </div>
+  );
+}
