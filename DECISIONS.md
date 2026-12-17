@@ -183,3 +183,17 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Löschen** ist gesperrt, wenn die Übung in einem gespeicherten Plan steckt (Fremdschlüssel in der Datenbank, gleiche Regel im Demo-Modus). Der Trainer bekommt dann eine klare Meldung. In Vorlagen darf sie fehlen.
 - Prüfung der Eingaben in `src/lib/exercise-input.ts` (4 Tests). Das Formular schickt ohne automatisches Zurücksetzen ab, damit bei einem Fehler nichts verloren geht.
 - **Mit lokaler Supabase durchgeklickt** (375 px): Trainer A legt Übung an, Spieler A sieht sie ohne Lösch-Knopf, Trainer B sieht weder Übung noch Vorlage von Team A, Statistik lädt, ohne API-Key kein KI-Knopf, Trainer A löscht die Übung.
+
+---
+
+# Teil 3: Bereit für echte Nutzer
+
+## Phase 1 – Deployment vorbereiten
+
+- **Prüfung ohne Login:** Neue Datenbankfunktion `app_health()` (security definer, für `anon` freigegeben) liefert nur Zahlen (Schema-Version, Anzahl Bibliotheksübungen). So kann `/status` Erreichbarkeit, Migrationsstand und Seed prüfen, ohne Daten preiszugeben und ohne Service-Key.
+- **Zwei Prüfwege:** `/status` (für Menschen, `noindex`) und `/api/health` (JSON, HTTP 503 wenn nicht bereit) plus `npm run check:deploy -- <url>`. Werte von Variablen werden nie angezeigt, nur gesetzt/fehlt/ungültig. Die Seite ist bewusst öffentlich: sie verrät nichts, was nicht ohnehin im Browser sichtbar ist (die `NEXT_PUBLIC_*`-Werte), und erspart einen Admin-Login.
+- **Kein echter Claude-Aufruf in der Prüfung:** Nur ob der Schlüssel gesetzt ist, damit ein Neuladen von `/status` nichts kostet.
+- **`NEXT_PUBLIC_SITE_URL`** neu: Links in Magic-Link-Mails und Einladungen (später Kalender-Abo, geteilte Pläne) nutzen diese Adresse, sonst die aus der Anfrage. Hinter Proxys ist der Host-Header nicht immer zuverlässig. Im Supabase-Modus gilt die Variable als Pflicht.
+- **Datenbank einrichten im Browser:** DEPLOY.md beschreibt den SQL Editor als Hauptweg (kein Terminal nötig) und die Supabase CLI (`db push --include-seed`) als Alternative.
+- **Cloud-Demo-Seed** (`supabase/cloud-demo-seed.sql`) statt Demo-Konten: In der Cloud kann man keine Konten mit Passwort per SQL anlegen, ohne das Auth-Schema zu manipulieren. Darum: Mäx meldet sich einmal an, trägt seine E-Mail ins Skript ein, das Skript legt ein Team mit 18 Spielern ohne Konto, 20 Trainings (8 Wochen zurück, 2 voraus) und Anmeldungen an. Mehrfach ausführbar (ersetzt das gleichnamige Team). Bricht mit klarer Meldung ab, wenn die E-Mail nicht ersetzt wurde oder das Konto fehlt. Das alte `supabase/demo-team.sql` (UUIDs von Hand) wurde entfernt.
+- **SMTP-Hinweis:** Der eingebaute Supabase-Mailversand ist nur zum Testen gedacht. DEPLOY.md weist deutlich darauf hin, ohne einen bestimmten Anbieter vorzuschreiben.

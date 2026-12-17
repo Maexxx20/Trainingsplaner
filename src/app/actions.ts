@@ -1,5 +1,6 @@
 "use server";
 
+import { requestSiteUrl } from "@/lib/site-url";
 import { cookies } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -357,9 +358,7 @@ export async function magicLinkAction(
   const email = String(formData.get("email") ?? "").trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Bitte eine gültige E-Mail-Adresse eingeben." };
   const next = String(formData.get("next") ?? "/");
-  const { headers } = await import("next/headers");
-  const h = await headers();
-  const origin = h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const origin = await requestSiteUrl();
   const { createSupabaseServerClient } = await import("@/lib/data/supabase-repository");
   const sb = await createSupabaseServerClient();
   const { error } = await sb.auth.signInWithOtp({

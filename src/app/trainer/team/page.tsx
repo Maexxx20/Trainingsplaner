@@ -1,6 +1,6 @@
+import { requestSiteUrl } from "@/lib/site-url";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { headers } from "next/headers";
 import { getRepository } from "@/lib/data";
 import { NotSignedIn } from "@/components/not-signed-in";
 import { CopyField } from "@/components/copy-field";
@@ -29,8 +29,7 @@ async function Team({ searchParams }: { searchParams: PageProps<"/trainer/team">
     repo.getCoachInviteCode(viewer.teamId),
   ]);
   if (!team) return <NotSignedIn need="coach" />;
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const origin = await requestSiteUrl();
   const skaters = players.filter((p) => p.role === "skater").length;
 
   return (

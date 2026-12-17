@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "next typegen && tsc --noEmit",
     "seed:sql": "node --experimental-strip-types scripts/generate-seed-sql.ts",
-    "supabase:demo": "node scripts/supabase-demo.mjs"
+    "supabase:demo": "node scripts/supabase-demo.mjs",
+    "check:deploy": "node scripts/check-deploy.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
