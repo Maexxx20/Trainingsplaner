@@ -158,3 +158,10 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Knopf "Team erstellen":** führt Besucher ohne Konto zum Login mit Rückkehr auf `/start` (dort Team erstellen). Wer schon angemeldet ist und kein Team hat, kommt direkt auf `/start`. Wer schon zu einem Team gehört, sieht stattdessen "Zu meinen Trainings". Im Demo-Modus ist die Standardrolle der Trainer; mit "Neue Person" oben rechts sieht man die Seite wie ein neuer Besucher.
 - Der Satz "kostenlos ausprobieren" ist bewusst vage; Preise legst du fest. Kein Bezahlteil, wie vorgegeben.
 - Geprüft auf 375 px und 1280 px (kein horizontales Überlaufen, Screenshots angeschaut).
+
+## Extra 1 – Statistik
+
+- Neue Seite **Statistik** (`/trainer/statistik`, im Menü für Trainer): Beteiligung pro Spieler in Prozent über 4, 8 oder 12 Wochen (Standard 8), sortiert von hoch nach tief, mit Balken, dazu Anzahl Trainings, Team-Durchschnitt und angemeldete Feldspieler/Goalies pro Training.
+- **Definition:** Prozent = angemeldet ("dabei") geteilt durch alle Trainings im Zeitraum, die schon begonnen haben. Keine Antwort zählt als nicht dabei. Es gibt keine separate Anwesenheitskontrolle; die Anmeldung gilt als Teilnahme.
+- **Einschränkung:** Es gibt noch kein Beitrittsdatum pro Spieler. Wer erst vor zwei Wochen beigetreten ist, wird über den ganzen Zeitraum gerechnet und hat deshalb einen tieferen Wert. Die Seite sagt das. Entfernte Spieler erscheinen nicht.
+- Die Berechnung ist eine reine Funktion (`src/lib/stats.ts`, 6 Tests). Im Demo-Modus gibt es dafür neu vergangene Trainings der letzten 12 Wochen mit Anmeldungen.

@@ -163,6 +163,32 @@ export function createMockDb(now: Date = new Date()): MockDb {
     });
   });
 
+  // Vergangene Trainings der letzten 12 Wochen (dienstags/freitags im Abstand zu t-1) für die Statistik.
+  // Jeder Spieler hat eine eigene "Grundbeteiligung", damit die Statistik nicht bei allen gleich aussieht.
+  const focusCycle: Training["focus"][] = ["passing", "skating", "shooting", "buildup", "special_teams", "mixed"];
+  let h = 0;
+  for (let d = 6; d <= 84; d++) {
+    if (d % 7 !== 3 && d % 7 !== 6) continue;
+    const t: Training = {
+      id: `t-h${++h}`,
+      teamId: team.id,
+      date: addDays(today, -d),
+      startTime: d % 7 === 3 ? "20:00" : "18:15",
+      iceTimeMinutes: 60,
+      focus: focusCycle[h % focusCycle.length],
+      location: "Eishalle Nord",
+      notes: null,
+      seriesId: "demo-serie",
+    };
+    trainings.push(t);
+    players.forEach((pl, pi) => {
+      const base = 0.45 + 0.5 * pseudo(pi * 31 + 7);
+      const r = pseudo(h * 977 + pi * 13);
+      if (r > 0.96) return; // nicht reagiert
+      attendance.push({ trainingId: t.id, playerId: pl.id, status: r < base ? "yes" : "no", updatedAt: now.toISOString() });
+    });
+  }
+
   // Für die Demo: Bei gut besuchten Trainings ist mindestens ein Goalie angemeldet.
   for (const t of trainings) {
     if (responseRate[t.id] < 0.5) continue;

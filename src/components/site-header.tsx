@@ -15,6 +15,7 @@ export async function SiteHeader() {
       ? [
           { href: "/trainer", label: "Trainings" },
           { href: "/trainer/team", label: "Team" },
+          { href: "/trainer/statistik", label: "Statistik" },
           { href: "/uebungen", label: "Übungen" },
         ]
       : viewer?.kind === "player"
