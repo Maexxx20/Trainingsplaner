@@ -28,6 +28,8 @@ export interface Exercise {
   durationMax: number;
   intensity: Intensity;
   area: IceArea;
+  /** Optional: Übungen derselben Familie (z. B. Penalty-Varianten) kommen nicht im selben Plan vor */
+  family?: string;
 }
 
 export type PlayerRole = "skater" | "goalie";

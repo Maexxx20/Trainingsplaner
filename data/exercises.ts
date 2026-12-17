@@ -19,6 +19,7 @@ function ex(
   duration: [number, number],
   intensity: Intensity,
   area: IceArea,
+  family?: string,
 ): Exercise {
   return {
     id,
@@ -33,6 +34,7 @@ function ex(
     durationMax: duration[1],
     intensity,
     area,
+    ...(family ? { family } : {}),
   };
 }
 
@@ -415,6 +417,7 @@ export const EXERCISES: Exercise[] = [
     [6, 10],
     2,
     "half",
+    "penalty",
   ),
   ex(
     "m-alleingang-wettlauf",
@@ -821,6 +824,7 @@ export const EXERCISES: Exercise[] = [
     [6, 10],
     2,
     "half",
+    "penalty",
   ),
 
   // ---------------------------------------------------------------- Abschluss/Cooldown
@@ -859,6 +863,7 @@ export const EXERCISES: Exercise[] = [
     [5, 8],
     1,
     "half",
+    "penalty",
   ),
   ex(
     "c-passkreis",

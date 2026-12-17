@@ -90,6 +90,7 @@ create table exercises (
   duration_max      smallint not null,
   intensity         smallint not null check (intensity between 1 and 3),
   area              ice_area not null,
+  family            text,             -- aehnliche Uebungen (z. B. Penalty-Varianten) nicht im selben Plan
   created_at        timestamptz not null default now(),
   check (max_players >= min_players),
   check (duration_max >= duration_min)

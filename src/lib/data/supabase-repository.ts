@@ -71,6 +71,7 @@ const mapExercise = (r: any): Exercise => ({
   durationMax: r.duration_max,
   intensity: r.intensity,
   area: r.area,
+  family: r.family ?? undefined,
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

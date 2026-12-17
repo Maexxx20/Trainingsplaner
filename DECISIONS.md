@@ -21,3 +21,47 @@ Dieses Dokument hält fest, welche Entscheidungen ich ohne Rückfrage getroffen 
 - Einige Übungen funktionieren "mit oder ohne Goalie" (z. B. Weave, Small-Area-Game auf kleine Tore). Diese sind mit `goalies = 0` erfasst, damit sie auch ohne Goalie verfügbar sind.
 - Der Fokus "Gemischt" ist kein Tag an einer Übung, sondern eine Einstellung beim Generieren.
 - Die Übersichtsseite filtert im Browser (Fokus, Kategorie, Freitextsuche). Bei 70 Übungen ist das schneller und einfacher als serverseitige Filter.
+
+## Phase 3 – Trainingsgenerator
+
+Code: `src/lib/generator/generate-plan.ts` (reine Funktionen), Tests: `generate-plan.test.ts`.
+
+**Ablauf von `generatePlan({ fieldPlayers, goalies, iceTimeMinutes, focus, exercises, seed })`:**
+
+1. Eingaben prüfen (mind. 1 Feldspieler, Eiszeit 15–180 Min.). Fehler kommen als `{ ok: false, code, error }` mit verständlichem deutschem Text zurück, nie als Exception.
+2. Nur Übungen behalten, bei denen `minPlayers ≤ Feldspieler ≤ maxPlayers` und `Goalies ≥ benötigte Goalies`.
+3. Eine Aufwärmübung wählen, eine Spielform für den Schluss und ab **50 Minuten** Eiszeit zusätzlich einen kurzen Cooldown. Gibt es keine passende Spielform (z. B. 1 Feldspieler), endet der Plan mit dem Cooldown.
+4. Hauptteil auffüllen, bis die Wunschdauern (Mitte zwischen min und max) ungefähr die Eiszeit ergeben, notfalls weiter, bis die Maximaldauern reichen.
+   - **Fokus-Gewichtung:** Die erste Hauptübung kommt immer aus dem Fokus, danach jede weitere mit 75 % Wahrscheinlichkeit. Bei "Gemischt" werden Übungen bevorzugt, deren Tags noch nicht vorkommen.
+   - Sind Goalies da, werden Übungen mit Goalie leicht bevorzugt, damit die Goalies nicht herumstehen.
+   - Höchstens die Hälfte der Hauptübungen hat Intensität 3.
+5. Reihenfolge des Hauptteils per Backtracking so wählen, dass nie drei Übungen mit Intensität 3 aufeinander folgen (inkl. Aufwärmen und Spielform). Klappt das nicht, wird eine harte Übung gegen eine leichtere getauscht.
+6. Dauern auf die Eiszeit verteilen: Start bei den Wunschdauern, dann minutenweise ausgleichen (zuerst Hauptteil, dann Schluss, dann Aufwärmen; Cooldown bleibt möglichst kurz). Alle Dauern bleiben innerhalb min/max, die Summe stimmt exakt.
+7. Hinweise (`warnings`) statt Fehler für Dinge wie "kein Goalie", "sehr kleine/grosse Gruppe", "Goalie-Fokus ohne Goalie → gemischt".
+
+**Weitere Entscheidungen:**
+
+- **Zufall mit Seed** (mulberry32). Der Plan speichert den Seed, "Neu generieren" nimmt einen neuen. Gleicher Seed + gleiche Eingaben = gleicher Plan, was Tests und Fehlersuche einfach macht.
+- **Übungs-Familien:** Ein optionales Feld `family` verhindert, dass sehr ähnliche Übungen (z. B. drei Penalty-Varianten) im selben Plan landen.
+- **Bearbeiten:** `replacementOptions`, `replaceItem`, `moveItem`, `adjustDuration` und `validatePlan` sind ebenfalls reine Funktionen. Beim Tauschen behält die neue Übung möglichst die alte Dauer, die anderen gleichen aus. Manuelles Verschieben ist frei erlaubt, `validatePlan` zeigt dann Hinweise (z. B. "Training beginnt nicht mit dem Aufwärmen") statt es zu verbieten.
+- Der Generator läuft im Browser (die Übungen werden mitgeschickt). Das macht "Neu generieren" und Tauschen sofort, ohne Server-Roundtrip. Gespeichert wird über eine Server Action, die Summe und Übungs-IDs nochmals prüft.
+
+### KI-Generator (Schnittstelle, noch nicht umgesetzt)
+
+`src/lib/generator/types.ts` definiert:
+
+```ts
+interface PlanGenerator {
+  id: string;
+  label: string;
+  generate(input: GeneratorInput): Promise<GeneratorResult>;
+}
+```
+
+Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators` (`src/lib/generator/index.ts`). So ist eine KI-Variante gedacht:
+
+1. Neue Datei `src/lib/generator/claude-generator.ts`, die `PlanGenerator` implementiert und **nur auf dem Server** läuft (Server Action oder Route Handler, API-Key aus `ANTHROPIC_API_KEY`, nie im Browser).
+2. Der Prompt bekommt Eiszeit, Fokus, Anzahl Feldspieler/Goalies und **nur die bereits gefilterten, passenden Übungen** (ID, Name, Kategorie, Fokus, Dauer min/max, Intensität). Die KI wählt und ordnet Übungen aus dieser Liste und darf keine neuen erfinden.
+3. Antwort als strukturiertes JSON (Tool Use / JSON-Schema): `[{ exerciseId, durationMinutes, reason }]`.
+4. Die Antwort wird **immer** mit `validatePlan` geprüft und die Dauern mit `fitDurations` korrigiert. Ist sie ungültig, fällt die App auf `ruleBasedGenerator` zurück. Die Regeln bleiben damit an einer Stelle.
+5. Mehrwert der KI: Begründungen pro Übung, Berücksichtigung von Freitext ("letztes Spiel viele Gegentore in Unterzahl"), Saisonplanung über mehrere Trainings.
