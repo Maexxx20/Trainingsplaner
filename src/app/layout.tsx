@@ -21,11 +21,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="de-CH" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
+        <a
+          href="#inhalt"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ice-700 focus:shadow-lg"
+        >
+          Zum Inhalt springen
+        </a>
         <Suspense fallback={<div className="h-16 border-b border-slate-200 bg-white" />}>
           <SiteHeader />
         </Suspense>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
-        <footer className="no-print border-t border-slate-200 py-6 text-center text-xs text-slate-500">
+        <main id="inhalt" tabIndex={-1} className="mx-auto focus:outline-none w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <footer className="no-print border-t border-slate-200 py-6 text-center text-xs text-slate-600">
           Eistraining · MVP
         </footer>
         <ServiceWorkerRegister />

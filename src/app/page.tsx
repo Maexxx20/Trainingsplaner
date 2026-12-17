@@ -22,7 +22,7 @@ export default function Home() {
           <Suspense fallback={<CtaFallback />}>
             <StartButtons />
           </Suspense>
-          <p className="text-sm text-slate-500">Kostenlos ausprobieren · Keine App aus dem Store nötig · Läuft auf jedem Handy</p>
+          <p className="text-sm text-slate-600">Kostenlos ausprobieren · Keine App aus dem Store nötig · Läuft auf jedem Handy</p>
         </div>
         <PlayerMock />
       </section>
@@ -133,7 +133,7 @@ async function StartButtons() {
         <Link href="/uebungen" className="btn-secondary">Übungen ansehen</Link>
       </div>
       {repo.source === "mock" && (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Demo-Modus: Oben rechts zwischen Trainer, Spielern und „Neue Person“ wechseln. Alle Daten sind Beispieldaten.
         </p>
       )}

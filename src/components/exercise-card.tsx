@@ -8,7 +8,7 @@ export function ExerciseMeta({ exercise }: { exercise: Exercise }) {
     exercise.maxPlayers >= 30 ? `ab ${exercise.minPlayers} Spieler` : `${exercise.minPlayers}–${exercise.maxPlayers} Spieler`;
   const goalies = exercise.goalies === 0 ? "ohne Goalie" : exercise.goalies === 1 ? "1 Goalie" : "2 Goalies";
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
       <span>
         {exercise.durationMin}–{exercise.durationMax} Min.
       </span>

@@ -20,7 +20,7 @@ export function ViewerSwitcher({
   const pathname = usePathname();
   return (
     <form ref={formRef} action={setViewerAction} className="flex items-center gap-2">
-      <label htmlFor="viewer" className="hidden text-xs font-medium text-slate-500 sm:block">
+      <label htmlFor="viewer" className="sr-only text-xs font-medium text-slate-600 sm:not-sr-only">
         Demo-Rolle
       </label>
       <input type="hidden" name="redirectTo" value={pathname} />

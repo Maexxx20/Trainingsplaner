@@ -41,7 +41,7 @@ export function AttendanceToggle({
           aria-pressed={optimistic === "yes"}
           className={`${size} inline-flex items-center justify-center rounded-xl border font-semibold transition-colors disabled:cursor-not-allowed ${
             optimistic === "yes"
-              ? "border-emerald-600 bg-emerald-600 text-white"
+              ? "border-emerald-700 bg-emerald-700 text-white"
               : "border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 disabled:opacity-50"
           }`}
         >

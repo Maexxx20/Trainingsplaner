@@ -14,7 +14,7 @@ const PERIODS = [4, 8, 12] as const;
 
 export default function StatsPage({ searchParams }: PageProps<"/trainer/statistik">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Statistik wird geladen …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Statistik wird geladen …</p>}>
       <Stats searchParams={searchParams} />
     </Suspense>
   );
@@ -82,7 +82,7 @@ async function Stats({ searchParams }: { searchParams: Promise<Record<string, st
                       <span className="font-medium text-slate-800">
                         {r.player.firstName} {r.player.lastName}
                       </span>
-                      <span className="ml-2 text-xs text-slate-500">{ROLE_LABELS[r.player.role]}</span>
+                      <span className="ml-2 text-xs text-slate-600">{ROLE_LABELS[r.player.role]}</span>
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums text-slate-900">{r.percent} %</span>
                   </div>
@@ -99,14 +99,14 @@ async function Stats({ searchParams }: { searchParams: Promise<Record<string, st
                       style={{ width: `${r.percent}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-600">
                     {r.yes} dabei · {r.no} abgemeldet{r.unanswered ? ` · ${r.unanswered} ohne Antwort` : ""}
                   </p>
                 </li>
               ))}
             </ul>
           </section>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Ohne Antwort zählt als nicht dabei. Neu beigetretene Spieler werden über den ganzen Zeitraum gerechnet.
           </p>
         </>

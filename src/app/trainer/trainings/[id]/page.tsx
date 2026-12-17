@@ -17,7 +17,7 @@ export const metadata = { title: "Training – Eistraining" };
 
 export default function TrainingDetailPage({ params }: PageProps<"/trainer/trainings/[id]">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Training wird geladen …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Training wird geladen …</p>}>
       <TrainingDetail params={params} />
     </Suspense>
   );
@@ -61,7 +61,7 @@ async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       <section className="card p-5" aria-live="polite">
-        <p className="text-sm font-medium text-slate-500">
+        <p className="text-sm font-medium text-slate-600">
           {open ? "Stand jetzt (Anmeldungen laufen noch)" : "Definitiv (Anmeldeschluss vorbei)"}
         </p>
         <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
@@ -104,7 +104,7 @@ async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
             .map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="text-sm">
-                  {playerName(p)} {p.role === "goalie" && <span className="text-slate-500">(Goalie)</span>}
+                  {playerName(p)} {p.role === "goalie" && <span className="text-slate-600">(Goalie)</span>}
                 </span>
                 <AttendanceToggle
                   trainingId={training.id}
@@ -148,13 +148,13 @@ function PlayerList({
         <span className="chip border-slate-200 bg-slate-50 text-slate-600">{players.length}</span>
       </h2>
       {players.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-500">{empty}</p>
+        <p className="mt-3 text-sm text-slate-600">{empty}</p>
       ) : (
         <ul className="mt-3 space-y-1.5">
           {players.map((p) => (
             <li key={p.id} className="flex items-center gap-2 text-sm text-slate-800">
               <span aria-hidden className={`h-2 w-2 rounded-full ${dot}`} />
-              {p.jerseyNumber !== null && <span className="w-7 text-right tabular-nums text-slate-400">#{p.jerseyNumber}</span>}
+              {p.jerseyNumber !== null && <span className="w-7 text-right tabular-nums text-slate-500">#{p.jerseyNumber}</span>}
               {playerName(p)}
             </li>
           ))}

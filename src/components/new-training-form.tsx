@@ -90,7 +90,7 @@ export function NewTrainingForm({ defaultDate }: { defaultDate: string }) {
           <div className="mt-2 sm:max-w-xs">
             <label className="label" htmlFor="until">Bis und mit</label>
             <input id="until" name="until" type="date" required min={date} defaultValue={addDays(date || defaultDate, 7 * 11)} className="input" />
-            <p className="mt-1 text-xs text-slate-500">Höchstens 52 Termine. Einzelne Termine lassen sich später löschen.</p>
+            <p className="mt-1 text-xs text-slate-600">Höchstens 52 Termine. Einzelne Termine lassen sich später löschen.</p>
           </div>
         )}
       </div>

@@ -60,3 +60,18 @@ body {
     break-inside: avoid;
   }
 }
+
+/* Barrierefreiheit: deutlich sichtbarer Tastaturfokus für alle bedienbaren Elemente */
+:where(a, button, summary, select, [tabindex], input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: 3px solid var(--color-ice-600);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

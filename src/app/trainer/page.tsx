@@ -13,7 +13,7 @@ export const metadata = { title: "Trainings – Eistraining" };
 
 export default function TrainerPage() {
   return (
-    <Suspense fallback={<p className="text-slate-500">Trainings werden geladen …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Trainings werden geladen …</p>}>
       <TrainerOverview />
     </Suspense>
   );
@@ -52,7 +52,7 @@ async function TrainerOverview() {
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Kommende Trainings</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-600">Kommende Trainings</h2>
         {upcoming.length === 0 ? (
           <EmptyState title="Noch keine Trainings geplant">Erfasse oben das nächste Training.</EmptyState>
         ) : (
@@ -88,7 +88,7 @@ async function TrainerOverview() {
 
       {past.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Vergangene Trainings</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-600">Vergangene Trainings</h2>
           <ul className="card divide-y divide-slate-100">
             {past.map((t) => {
               const s = summarizeAttendance(t, players, attendance);
@@ -98,7 +98,7 @@ async function TrainerOverview() {
                     <span className="text-sm text-slate-700">
                       {t.date.split("-").reverse().join(".")} · {t.startTime}
                     </span>
-                    <span className="text-sm text-slate-500">
+                    <span className="text-sm text-slate-600">
                       {s.skatersYes.length} FS · {s.goaliesYes.length} G
                     </span>
                   </Link>
@@ -115,7 +115,7 @@ async function TrainerOverview() {
 function Stat({ value, label, muted = false }: { value: number; label: string; muted?: boolean }) {
   return (
     <div className={`rounded-xl px-2 py-2 ${muted ? "bg-slate-50" : "bg-ice-50"}`}>
-      <div className={`text-2xl font-bold ${muted ? "text-slate-500" : "text-ice-700"}`}>{value}</div>
+      <div className={`text-2xl font-bold ${muted ? "text-slate-600" : "text-ice-700"}`}>{value}</div>
       <div className="text-xs text-slate-600">{label}</div>
     </div>
   );

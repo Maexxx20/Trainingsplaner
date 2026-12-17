@@ -12,7 +12,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "seed:sql": "node --experimental-strip-types scripts/generate-seed-sql.ts",
     "supabase:demo": "node scripts/supabase-demo.mjs",
-    "check:deploy": "node scripts/check-deploy.mjs"
+    "check:deploy": "node scripts/check-deploy.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
@@ -24,6 +25,8 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19",

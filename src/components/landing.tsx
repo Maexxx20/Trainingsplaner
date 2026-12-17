@@ -45,7 +45,7 @@ export function PlayerMock() {
           Angemeldet: <strong>13 Feldspieler, 2 Goalies</strong>
         </p>
         <div className="flex gap-2">
-          <span className="flex h-10 flex-1 items-center justify-center rounded-xl border border-emerald-600 bg-emerald-600 text-sm font-semibold text-white">
+          <span className="flex h-10 flex-1 items-center justify-center rounded-xl border border-emerald-700 bg-emerald-700 text-sm font-semibold text-white">
             ✓ Dabei
           </span>
           <span className="flex h-10 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700">
@@ -59,7 +59,7 @@ export function PlayerMock() {
           <span className="flex h-10 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700">
             Dabei
           </span>
-          <span className="flex h-10 flex-1 items-center justify-center rounded-xl border border-rose-600 bg-rose-600 text-sm font-semibold text-white">
+          <span className="flex h-10 flex-1 items-center justify-center rounded-xl border border-rose-700 bg-rose-700 text-sm font-semibold text-white">
             ✕ Abgemeldet
           </span>
         </div>
@@ -74,9 +74,9 @@ export function CoachMock() {
   return (
     <PhoneFrame label="Traineransicht: Anzahl angemeldeter Feldspieler und Goalies">
       <div className="card p-4">
-        <p className="text-xs text-slate-500">Definitiv (Anmeldeschluss vorbei)</p>
+        <p className="text-xs text-slate-600">Definitiv (Anmeldeschluss vorbei)</p>
         <p className="mt-1 text-2xl font-bold leading-tight text-ice-700">15 Feldspieler, 2 Goalies</p>
-        <p className="text-xs text-slate-500">3 abgemeldet · 1 noch nicht gemeldet</p>
+        <p className="text-xs text-slate-600">3 abgemeldet · 1 noch nicht gemeldet</p>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[
             ["15", "Feldspieler"],
@@ -98,7 +98,7 @@ export function CoachMock() {
               <span className="h-2 w-2 rounded-full bg-emerald-500" /> {n}
             </li>
           ))}
-          <li className="text-xs text-slate-500">… und 9 weitere</li>
+          <li className="text-xs text-slate-600">… und 9 weitere</li>
         </ul>
       </div>
     </PhoneFrame>
@@ -173,17 +173,17 @@ export function PlanMock() {
             }`}
           >
             <span className="text-xs font-bold tabular-nums">{clock("18:15", item.startMinute)}</span>
-            <span className="text-[10px] text-slate-500">{item.durationMinutes} Min.</span>
+            <span className="text-[10px] text-slate-600">{item.durationMinutes} Min.</span>
           </div>
           <div className="min-w-0 flex-1 px-3 py-2">
             <p className="truncate text-sm font-semibold">{item.exercise.name}</p>
-            <p className="flex items-center gap-2 text-[11px] text-slate-500">
+            <p className="flex items-center gap-2 text-[11px] text-slate-600">
               {CATEGORY_LABELS[item.exercise.category]} <IntensityDots value={item.exercise.intensity} />
             </p>
           </div>
         </div>
       ))}
-      <p className="px-1 text-right text-[11px] text-slate-500">Total 60 von 60 Minuten</p>
+      <p className="px-1 text-right text-[11px] text-slate-600">Total 60 von 60 Minuten</p>
     </PhoneFrame>
   );
 }

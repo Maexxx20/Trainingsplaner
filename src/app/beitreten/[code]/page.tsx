@@ -10,7 +10,7 @@ export const metadata = { title: "Team beitreten – Eistraining" };
 export default function JoinPage({ params }: PageProps<"/beitreten/[code]">) {
   return (
     <div className="mx-auto max-w-md">
-      <Suspense fallback={<p className="text-slate-500">Laden …</p>}>
+      <Suspense fallback={<p className="text-slate-600">Laden …</p>}>
         <Join params={params} />
       </Suspense>
     </div>

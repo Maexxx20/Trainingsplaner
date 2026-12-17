@@ -197,3 +197,15 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Datenbank einrichten im Browser:** DEPLOY.md beschreibt den SQL Editor als Hauptweg (kein Terminal nötig) und die Supabase CLI (`db push --include-seed`) als Alternative.
 - **Cloud-Demo-Seed** (`supabase/cloud-demo-seed.sql`) statt Demo-Konten: In der Cloud kann man keine Konten mit Passwort per SQL anlegen, ohne das Auth-Schema zu manipulieren. Darum: Mäx meldet sich einmal an, trägt seine E-Mail ins Skript ein, das Skript legt ein Team mit 18 Spielern ohne Konto, 20 Trainings (8 Wochen zurück, 2 voraus) und Anmeldungen an. Mehrfach ausführbar (ersetzt das gleichnamige Team). Bricht mit klarer Meldung ab, wenn die E-Mail nicht ersetzt wurde oder das Konto fehlt. Das alte `supabase/demo-team.sql` (UUIDs von Hand) wurde entfernt.
 - **SMTP-Hinweis:** Der eingebaute Supabase-Mailversand ist nur zum Testen gedacht. DEPLOY.md weist deutlich darauf hin, ohne einen bestimmten Anbieter vorzuschreiben.
+
+## Phase 2 – CI und Qualitätssicherung
+
+- **GitHub Actions** (`.github/workflows/ci.yml`) mit drei parallelen Jobs: (1) Lint, Typecheck, Unit-Tests, Build; (2) Playwright-E2E; (3) Datenbank-Tests. Alles im Mock-Modus bzw. gegen eine lokale Postgres im Runner, ohne Secrets.
+- **Datenbank-Tests in CI** über `npx supabase db start` (nur Postgres im Docker des Runners, Migrationen + Seed) und `npx supabase test db`. Schlägt der Job wegen des Runners fehl (Docker-Image-Download), ist das unabhängig vom Code; lokal laufen die Tests mit `npx supabase start && npx supabase test db`.
+- **E2E-Tests im Mock-Modus** mit `@playwright/test` (Version an die lokal vorinstallierten Browser angepasst). Personen werden über das Demo-Cookie gewählt (`u-new-…` = neue Person ohne Team), so dass Trainer und Spieler in getrennten Browser-Kontexten parallel handeln. Jeder Test läuft auf Desktop und auf 375 px (Touch) und prüft dabei, dass nichts seitlich überläuft. Der Mock-Speicher ist pro Server global, darum `workers: 1`.
+- **Barrierefreiheit:** automatische Prüfung mit axe-core (WCAG 2.1 A/AA) auf allen Hauptseiten für Trainer, Spieler und Neue, plus Tastatur-Tests. Gefunden und behoben:
+  - Kontraste: graue Hilfstexte (`slate-400/500`) eine Stufe dunkler, grüne/rote Flächen mit weisser Schrift auf `emerald-700`/`rose-700`.
+  - Kopierfelder (Teamcode, Einladungslinks) hatten kein verknüpftes Label; jetzt `<label for>`, sprechende Knopfnamen und eine Live-Meldung «kopiert».
+  - Rollenwahl im Demo-Modus hatte auf dem Handy kein Label (war `display:none`), jetzt `sr-only`.
+  - Neu: Sprunglink «Zum Inhalt springen», gut sichtbarer Fokusrahmen für alle bedienbaren Elemente, reduzierte Animationen bei `prefers-reduced-motion`.
+- Platzhaltertexte in Eingabefeldern bleiben hellgrau (sie sind kein Ersatz für Labels; alle Felder haben Labels).

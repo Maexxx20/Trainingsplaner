@@ -9,7 +9,7 @@ export const metadata = { title: "Loslegen – Eistraining" };
 
 export default function StartPage() {
   return (
-    <Suspense fallback={<p className="text-slate-500">Laden …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Laden …</p>}>
       <Start />
     </Suspense>
   );
@@ -46,7 +46,7 @@ async function Start() {
         </section>
       </div>
       {repo.source === "mock" && (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Demo: Der Code des Beispielteams ist <span className="font-mono font-semibold">EHC4DM</span>. <Link href="/beitreten/EHC4DM" className="underline">Direkt beitreten</Link>
         </p>
       )}

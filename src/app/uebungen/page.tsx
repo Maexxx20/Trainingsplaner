@@ -15,7 +15,7 @@ export default function ExercisesPage() {
           Alle Übungen, aus denen der Generator Trainingspläne zusammenstellt. Filtere nach Fokus und Kategorie.
         </p>
       </div>
-      <Suspense fallback={<p className="text-slate-500">Übungen werden geladen …</p>}>
+      <Suspense fallback={<p className="text-slate-600">Übungen werden geladen …</p>}>
         <ExerciseList />
       </Suspense>
     </div>

@@ -39,7 +39,7 @@ export function LoginForm({ next = "/", linkError = false }: { next?: string; li
         <button className="btn-primary w-full" disabled={pending}>
           {pending ? "Link wird gesendet …" : "Anmeldelink per E-Mail"}
         </button>
-        <p className="text-xs text-slate-500">Neu hier? Der Link legt dein Konto automatisch an.</p>
+        <p className="text-xs text-slate-600">Neu hier? Der Link legt dein Konto automatisch an.</p>
       </form>
       <details className="card p-5">
         <summary className="cursor-pointer text-sm font-semibold text-slate-700">Mit Passwort anmelden</summary>

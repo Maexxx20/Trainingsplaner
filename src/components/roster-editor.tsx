@@ -46,10 +46,10 @@ function PlayerRow({ player }: { player: Player }) {
     return (
       <li className="flex items-center justify-between gap-2 py-2.5">
         <span className="flex min-w-0 items-baseline gap-2 text-sm">
-          {player.jerseyNumber !== null && <span className="w-8 shrink-0 tabular-nums text-slate-400">#{player.jerseyNumber}</span>}
+          {player.jerseyNumber !== null && <span className="w-8 shrink-0 tabular-nums text-slate-500">#{player.jerseyNumber}</span>}
           <span className="min-w-0">
             <span className="block truncate font-medium text-slate-800">{player.firstName} {player.lastName}</span>
-            <span className="block text-xs text-slate-500">{ROLE_LABELS[player.role]}</span>
+            <span className="block text-xs text-slate-600">{ROLE_LABELS[player.role]}</span>
           </span>
         </span>
         <button type="button" className="btn-ghost min-h-9 shrink-0 px-3 text-xs" onClick={() => setEditing(true)}>Bearbeiten</button>
@@ -149,8 +149,8 @@ export function CoachList({ coaches, canRemove, selfId }: { coaches: Coach[]; ca
           <li key={c.userId} className="flex items-center justify-between gap-2 py-2.5 text-sm">
             <span>
               <span className="font-medium text-slate-800">{c.name}</span>
-              {c.isOwner && <span className="ml-2 text-slate-500">Haupttrainer</span>}
-              {c.userId === selfId && <span className="ml-2 text-slate-500">(du)</span>}
+              {c.isOwner && <span className="ml-2 text-slate-600">Haupttrainer</span>}
+              {c.userId === selfId && <span className="ml-2 text-slate-600">(du)</span>}
             </span>
             {canRemove && !c.isOwner && c.userId !== selfId && (
               <button

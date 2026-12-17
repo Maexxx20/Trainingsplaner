@@ -10,7 +10,7 @@ export const metadata = { title: "Team – Eistraining" };
 
 export default function TeamPage({ searchParams }: PageProps<"/trainer/team">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Team wird geladen …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Team wird geladen …</p>}>
       <Team searchParams={searchParams} />
     </Suspense>
   );

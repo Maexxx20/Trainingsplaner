@@ -279,7 +279,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
       <section className={`no-print card space-y-4 p-4 sm:p-5 ${benchView ? "hidden" : ""}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold">Einstellungen</h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Angemeldet: {counts.skaters} Feldspieler, {counts.goalies} {counts.goalies === 1 ? "Goalie" : "Goalies"}
             {registrationOpen ? " (Anmeldungen laufen noch)" : " (definitiv)"}
           </p>
@@ -441,7 +441,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
             </div>
           )}
           {saveState === "saved" && !benchView && (
-            <p className="no-print text-sm text-slate-500">
+            <p className="no-print text-sm text-slate-600">
               Auf diesem Gerät auch ohne Empfang lesbar:{" "}
               <Link href="/offline" className="font-medium text-ice-700 hover:underline">Letzter Plan</Link>
             </p>
@@ -478,7 +478,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
                     <span className={`font-bold tabular-nums text-slate-900 ${benchView ? "text-xl" : "text-lg"}`}>
                       {item.startMinute}–{item.startMinute + item.durationMinutes}′
                     </span>
-                    <span className="text-xs tabular-nums text-slate-500">
+                    <span className="text-xs tabular-nums text-slate-600">
                       {clock(training.startTime, item.startMinute)}
                     </span>
                     <span className="mt-1 text-xs font-medium text-slate-600">{item.durationMinutes} Min.</span>
@@ -494,7 +494,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
                     <p className={`leading-relaxed text-slate-700 ${benchView ? "text-base" : "text-sm"}`}>
                       {item.exercise.description}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       {AREA_LABELS[item.exercise.area]}
                       {item.exercise.focus.length > 0 && ` · ${item.exercise.focus.map((f) => FOCUS_LABELS[f]).join(", ")}`}
                     </p>
@@ -571,7 +571,7 @@ export function PlanEditor({ training, dateLabel, counts, registrationOpen, exer
               </li>
             ))}
           </ol>
-          <p className="text-right text-sm text-slate-500">
+          <p className="text-right text-sm text-slate-600">
             Total {totalPlanned} von {iceTime} Minuten
           </p>
         </section>
@@ -595,7 +595,7 @@ function SwapPicker({
     <div className="no-print mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-semibold text-slate-700">Ersetzen durch …</p>
-        <button type="button" className="text-sm text-slate-500 hover:underline" onClick={onCancel}>
+        <button type="button" className="text-sm text-slate-600 hover:underline" onClick={onCancel}>
           Schliessen
         </button>
       </div>
@@ -616,7 +616,7 @@ function SwapPicker({
                     <span className="ml-2 chip border-ice-200 bg-ice-50 text-ice-700">Fokus</span>
                   )}
                 </span>
-                <span className="shrink-0 text-xs text-slate-500">
+                <span className="shrink-0 text-xs text-slate-600">
                   {o.durationMin}–{o.durationMax} Min.
                 </span>
               </button>

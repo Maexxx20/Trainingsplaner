@@ -10,7 +10,7 @@ export default function CoachJoinPage({ params }: PageProps<"/trainer/beitreten/
   return (
     <div className="mx-auto max-w-md space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Als Trainer beitreten</h1>
-      <Suspense fallback={<p className="text-slate-500">Laden …</p>}>
+      <Suspense fallback={<p className="text-slate-600">Laden …</p>}>
         <CoachJoin params={params} />
       </Suspense>
     </div>

@@ -12,7 +12,7 @@ export const metadata = { title: "Meine Trainings – Eistraining" };
 
 export default function PlayerTrainingsPage() {
   return (
-    <Suspense fallback={<p className="text-slate-500">Trainings werden geladen …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Trainings werden geladen …</p>}>
       <PlayerTrainings />
     </Suspense>
   );
@@ -86,7 +86,7 @@ async function PlayerTrainings() {
                         : "Du hast dich nicht gemeldet. Änderungen sind nur noch über den Trainer möglich."}
                   </p>
                 )}
-                {t.notes && <p className="text-sm text-slate-500">{t.notes}</p>}
+                {t.notes && <p className="text-sm text-slate-600">{t.notes}</p>}
               </li>
             );
           })}

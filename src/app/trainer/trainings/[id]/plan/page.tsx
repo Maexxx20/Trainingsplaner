@@ -13,7 +13,7 @@ export const metadata = { title: "Trainingsplan – Eistraining" };
 
 export default function PlanPage({ params }: PageProps<"/trainer/trainings/[id]/plan">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Plan wird geladen …</p>}>
+    <Suspense fallback={<p className="text-slate-600">Plan wird geladen …</p>}>
       <Plan params={params} />
     </Suspense>
   );

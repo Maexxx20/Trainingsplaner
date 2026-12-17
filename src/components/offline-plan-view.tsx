@@ -26,7 +26,7 @@ export function OfflinePlanView() {
   const plan = useSyncExternalStore(subscribe, snapshot, () => undefined);
   const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
 
-  if (plan === undefined) return <p className="text-slate-500">Plan wird geladen …</p>;
+  if (plan === undefined) return <p className="text-slate-600">Plan wird geladen …</p>;
 
   return (
     <div className="space-y-4">
@@ -52,7 +52,7 @@ export function OfflinePlanView() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">{plan.title}</h1>
             <p className="text-sm text-slate-600">{plan.subtitle}</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               Gespeichert am {new Date(plan.savedAt).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" })}
             </p>
           </div>
@@ -61,11 +61,11 @@ export function OfflinePlanView() {
               <li key={i} className="card print-avoid-break flex overflow-hidden">
                 <div className="flex w-20 shrink-0 flex-col items-center justify-center border-r border-slate-100 bg-slate-50 px-2 py-3 text-center">
                   <span className="text-lg font-bold tabular-nums">{item.from}</span>
-                  <span className="text-xs text-slate-500">{item.minutes} Min.</span>
+                  <span className="text-xs text-slate-600">{item.minutes} Min.</span>
                 </div>
                 <div className="min-w-0 flex-1 p-3 sm:p-4">
                   <p className="text-lg font-semibold leading-snug">{item.name}</p>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-600">
                     {item.category} · {item.area} · bis {item.to}
                   </p>
                   <p className="mt-1 text-base text-slate-700">{item.description}</p>
