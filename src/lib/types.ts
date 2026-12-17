@@ -39,6 +39,22 @@ export interface Team {
   name: string;
   clubName: string;
   timezone: string;
+  /** Kurzer Code, mit dem Spieler beitreten */
+  inviteCode: string;
+}
+
+export interface Coach {
+  teamId: string;
+  userId: string;
+  name: string;
+  /** Hat das Team erstellt; darf andere Trainer entfernen */
+  isOwner: boolean;
+}
+
+export interface CurrentUser {
+  id: string;
+  email: string | null;
+  name: string | null;
 }
 
 export interface Player {
@@ -61,6 +77,8 @@ export interface Training {
   focus: Focus;
   location: string | null;
   notes: string | null;
+  /** Gesetzt, wenn das Training zu einer wiederkehrenden Serie gehört */
+  seriesId: string | null;
 }
 
 export type AttendanceStatus = "yes" | "no";
@@ -92,5 +110,5 @@ export interface SavedPlan {
 
 /** Wer die App gerade benutzt */
 export type Viewer =
-  | { kind: "coach"; teamId: string; name: string; userId: string }
+  | { kind: "coach"; teamId: string; name: string; userId: string; isOwner: boolean }
   | { kind: "player"; teamId: string; name: string; userId: string; player: Player };

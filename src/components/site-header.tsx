@@ -3,18 +3,18 @@ import { connection } from "next/server";
 import { getRepository } from "@/lib/data";
 import { ViewerSwitcher } from "./viewer-switcher";
 import { signOutAction } from "@/app/actions";
-import { ROLE_LABELS } from "@/lib/labels";
+import { mockPeople } from "@/lib/data/mock-repository";
 
 export async function SiteHeader() {
   await connection();
   const repo = getRepository();
-  const viewer = await repo.getViewer();
-  const players = viewer ? await repo.listPlayers(viewer.teamId) : [];
+  const [viewer, user] = await Promise.all([repo.getViewer(), repo.getCurrentUser()]);
 
   const links =
     viewer?.kind === "coach"
       ? [
           { href: "/trainer", label: "Trainings" },
+          { href: "/trainer/team", label: "Team" },
           { href: "/uebungen", label: "Übungen" },
         ]
       : viewer?.kind === "player"
@@ -22,7 +22,12 @@ export async function SiteHeader() {
             { href: "/trainings", label: "Meine Trainings" },
             { href: "/uebungen", label: "Übungen" },
           ]
-        : [{ href: "/uebungen", label: "Übungen" }];
+        : user
+          ? [
+              { href: "/start", label: "Loslegen" },
+              { href: "/uebungen", label: "Übungen" },
+            ]
+          : [{ href: "/uebungen", label: "Übungen" }];
 
   return (
     <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -33,9 +38,9 @@ export async function SiteHeader() {
           </span>
           Eistraining
         </Link>
-        <nav className="flex items-center gap-1 text-sm">
+        <nav className="-mx-1 flex items-center gap-0.5 overflow-x-auto text-sm">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-100">
+            <Link key={l.href} href={l.href} className="shrink-0 rounded-lg px-2.5 py-2 font-medium text-slate-700 hover:bg-slate-100">
               {l.label}
             </Link>
           ))}
@@ -43,13 +48,11 @@ export async function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           {repo.source === "mock" ? (
             <ViewerSwitcher
-              current={viewer?.kind === "player" ? viewer.player.id : "coach"}
+              current={user?.id ?? ""}
+              currentIsNewcomer={!viewer}
               options={[
-                { value: "coach", label: "Trainer" },
-                ...players.map((p) => ({
-                  value: p.id,
-                  label: `${p.firstName} ${p.lastName} (${ROLE_LABELS[p.role]})`,
-                })),
+                ...mockPeople().map((p) => ({ value: p.userId, label: p.label })),
+                { value: "new", label: "Neue Person (ohne Team)" },
               ]}
             />
           ) : viewer ? (

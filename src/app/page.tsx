@@ -44,13 +44,14 @@ export default function Home() {
 async function StartButtons() {
   await connection();
   const repo = getRepository();
-  const viewer = await repo.getViewer();
+  const [viewer, user] = await Promise.all([repo.getViewer(), repo.getCurrentUser()]);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {viewer?.kind === "coach" && <Link href="/trainer" className="btn-primary">Zu den Trainings</Link>}
         {viewer?.kind === "player" && <Link href="/trainings" className="btn-primary">Zu meinen Trainings</Link>}
-        {!viewer && <Link href="/login" className="btn-primary">Anmelden</Link>}
+        {!viewer && user && <Link href="/start" className="btn-primary">Team erstellen oder beitreten</Link>}
+        {!viewer && !user && <Link href="/login?next=/start" className="btn-primary">Team erstellen</Link>}
         <Link href="/uebungen" className="btn-secondary">Übungssammlung ansehen</Link>
       </div>
       {repo.source === "mock" && (

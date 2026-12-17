@@ -1,11 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
-import type { NewTraining, Repository } from "./repository";
-import { createMockDb, type MockDb } from "./mock-seed";
-import type { AttendanceStatus, SavedPlan, Viewer } from "../types";
+import type { NewTraining, PlayerPatch, Repository } from "./repository";
+import { createMockDb, MOCK_COACH_USER, type MockDb, type MockPlayer } from "./mock-seed";
+import type { AttendanceStatus, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
 import { isRegistrationOpen, toZoned } from "../time";
+import { normalizeCode, randomCode } from "../codes";
 
 export const VIEWER_COOKIE = "demo_viewer";
+/** Cookie-Wert für "neue Person ohne Team" (Onboarding testen) */
+export const NEWCOMER_PREFIX = "u-new-";
 
 // Der Mock-Speicher lebt im Prozess (globalThis), damit er Hot-Reloads im Dev-Modus übersteht.
 // Ein Neustart des Servers setzt alle Daten auf die Seed-Daten zurück.
@@ -22,40 +25,213 @@ export function resetMockDb() {
 
 const clone = <T>(v: T): T => structuredClone(v);
 
+function publicPlayer(p: MockPlayer): Player {
+  return {
+    id: p.id,
+    teamId: p.teamId,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    role: p.role,
+    jerseyNumber: p.jerseyNumber,
+  };
+}
+
+/** Alle Demo-Personen, zwischen denen man oben rechts wechseln kann */
+export function mockPeople(): { userId: string; label: string }[] {
+  const d = db();
+  const people: { userId: string; label: string }[] = [];
+  for (const c of d.coaches) {
+    const team = d.teams.find((t) => t.id === c.teamId);
+    people.push({ userId: c.userId, label: `${c.name} (Trainer${d.teams.length > 1 ? `, ${team?.name}` : ""})` });
+  }
+  for (const p of d.players) {
+    if (!p.userId || !p.active || people.some((x) => x.userId === p.userId)) continue;
+    people.push({ userId: p.userId, label: `${p.firstName} ${p.lastName} (${p.role === "goalie" ? "Goalie" : "Feldspieler"})` });
+  }
+  return people;
+}
+
 export class MockRepository implements Repository {
   readonly source = "mock" as const;
 
+  private async userId(): Promise<string> {
+    const value = (await cookies()).get(VIEWER_COOKIE)?.value;
+    if (!value) return MOCK_COACH_USER;
+    const d = db();
+    const known =
+      value.startsWith(NEWCOMER_PREFIX) ||
+      d.users.some((u) => u.id === value) ||
+      d.players.some((p) => p.userId === value);
+    return known ? value : MOCK_COACH_USER;
+  }
+
+  private ensureUser(id: string, name?: string) {
+    const d = db();
+    if (!d.users.some((u) => u.id === id)) d.users.push({ id, email: null, name: name ?? null });
+  }
+
+  private async requireCoach(teamId: string) {
+    const v = await this.getViewer();
+    if (v?.kind !== "coach" || v.teamId !== teamId) throw new Error("Nur Trainer dieses Teams dürfen das.");
+    return v;
+  }
+
+  async getCurrentUser() {
+    const id = await this.userId();
+    const u = db().users.find((x) => x.id === id);
+    return u ? clone(u) : { id, email: null, name: null };
+  }
+
   async getViewer(): Promise<Viewer | null> {
     const d = db();
-    const value = (await cookies()).get(VIEWER_COOKIE)?.value ?? "coach";
-    if (value !== "coach") {
-      const player = d.players.find((p) => p.id === value);
-      if (player) {
-        return {
-          kind: "player",
-          teamId: d.team.id,
-          userId: `user-${player.id}`,
-          name: `${player.firstName} ${player.lastName}`,
-          player: clone(player),
-        };
-      }
+    const id = await this.userId();
+    const coach = d.coaches.find((c) => c.userId === id);
+    if (coach) {
+      return { kind: "coach", teamId: coach.teamId, userId: id, name: coach.name, isOwner: coach.isOwner };
     }
-    return { kind: "coach", teamId: d.team.id, userId: d.coach.userId, name: d.coach.name };
+    const player = d.players.find((p) => p.userId === id && p.active);
+    if (player) {
+      return {
+        kind: "player",
+        teamId: player.teamId,
+        userId: id,
+        name: `${player.firstName} ${player.lastName}`,
+        player: publicPlayer(player),
+      };
+    }
+    return null;
   }
+
+  // ------------------------------------------------------------------ Teams
 
   async getTeam(teamId: string) {
-    const d = db();
-    return d.team.id === teamId ? clone(d.team) : null;
+    const t = db().teams.find((x) => x.id === teamId);
+    return t ? clone(t) : null;
   }
+
+  async createTeam(input: { name: string; clubName: string; coachName: string }): Promise<Team> {
+    const d = db();
+    const userId = await this.userId();
+    if (await this.getViewer()) throw new Error("Du gehörst bereits zu einem Team.");
+    const team: Team = {
+      id: `team-${d.nextId++}`,
+      name: input.name.trim(),
+      clubName: input.clubName.trim(),
+      timezone: "Europe/Zurich",
+      inviteCode: randomCode(6),
+    };
+    d.teams.push(team);
+    d.coachCodes[team.id] = randomCode(12);
+    const name = input.coachName.trim() || "Trainer";
+    d.coaches.push({ teamId: team.id, userId, name, isOwner: true });
+    this.ensureUser(userId, name);
+    return clone(team);
+  }
+
+  async previewTeam(inviteCode: string) {
+    const t = db().teams.find((x) => x.inviteCode === normalizeCode(inviteCode));
+    return t ? { id: t.id, name: t.name, clubName: t.clubName } : null;
+  }
+
+  async joinTeam(inviteCode: string, input: { firstName: string; lastName: string; role: PlayerRole }) {
+    const d = db();
+    const userId = await this.userId();
+    const team = d.teams.find((x) => x.inviteCode === normalizeCode(inviteCode));
+    if (!team) throw new Error("Diesen Teamcode gibt es nicht.");
+    if (!input.firstName.trim()) throw new Error("Bitte den Vornamen angeben.");
+    const existing = d.players.find((p) => p.teamId === team.id && p.userId === userId);
+    if (existing) {
+      Object.assign(existing, {
+        active: true,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        role: input.role,
+      });
+    } else {
+      d.players.push({
+        id: `p-${d.nextId++}`,
+        teamId: team.id,
+        userId,
+        active: true,
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+        role: input.role,
+        jerseyNumber: null,
+      });
+    }
+    this.ensureUser(userId, `${input.firstName} ${input.lastName}`.trim());
+  }
+
+  async getCoachInviteCode(teamId: string) {
+    const v = await this.getViewer();
+    if (v?.kind !== "coach" || v.teamId !== teamId) return null;
+    return db().coachCodes[teamId] ?? null;
+  }
+
+  async joinTeamAsCoach(coachCode: string, displayName: string) {
+    const d = db();
+    const userId = await this.userId();
+    const teamId = Object.entries(d.coachCodes).find(([, c]) => c === normalizeCode(coachCode))?.[0];
+    if (!teamId) throw new Error("Diesen Trainer-Code gibt es nicht.");
+    const name = displayName.trim() || "Trainer";
+    const existing = d.coaches.find((c) => c.teamId === teamId && c.userId === userId);
+    if (existing) existing.name = name;
+    else d.coaches.push({ teamId, userId, name, isOwner: false });
+    this.ensureUser(userId, name);
+  }
+
+  async listCoaches(teamId: string) {
+    return clone(db().coaches.filter((c) => c.teamId === teamId));
+  }
+
+  async removeCoach(teamId: string, userId: string) {
+    const v = await this.requireCoach(teamId);
+    if (!v.isOwner) throw new Error("Nur wer das Team erstellt hat, kann Trainer entfernen.");
+    if (userId === v.userId) throw new Error("Du kannst dich nicht selbst entfernen.");
+    const d = db();
+    d.coaches = d.coaches.filter((c) => !(c.teamId === teamId && c.userId === userId));
+  }
+
+  // ------------------------------------------------------------------ Spieler
 
   async listPlayers(teamId: string) {
-    return clone(db().players.filter((p) => p.teamId === teamId));
+    return db()
+      .players.filter((p) => p.teamId === teamId && p.active)
+      .map(publicPlayer);
   }
 
-  async listTrainings(teamId: string, opts?: { from?: string }) {
+  async addPlayer(
+    teamId: string,
+    input: { firstName: string; lastName: string; role: PlayerRole; jerseyNumber: number | null },
+  ) {
+    await this.requireCoach(teamId);
+    const d = db();
+    d.players.push({ id: `p-${d.nextId++}`, teamId, userId: null, active: true, ...input });
+  }
+
+  async updatePlayer(playerId: string, patch: PlayerPatch) {
+    const p = db().players.find((x) => x.id === playerId);
+    if (!p) throw new Error("Spieler nicht gefunden.");
+    await this.requireCoach(p.teamId);
+    Object.assign(p, patch);
+  }
+
+  async removePlayer(playerId: string) {
+    const p = db().players.find((x) => x.id === playerId);
+    if (!p) throw new Error("Spieler nicht gefunden.");
+    await this.requireCoach(p.teamId);
+    p.active = false;
+  }
+
+  // ------------------------------------------------------------------ Trainings
+
+  async listTrainings(teamId: string, opts?: { from?: string; to?: string }) {
     return clone(
       db()
-        .trainings.filter((t) => t.teamId === teamId && (!opts?.from || t.date >= opts.from))
+        .trainings.filter(
+          (t) =>
+            t.teamId === teamId && (!opts?.from || t.date >= opts.from) && (!opts?.to || t.date <= opts.to),
+        )
         .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime)),
     );
   }
@@ -65,12 +241,32 @@ export class MockRepository implements Repository {
     return t ? clone(t) : null;
   }
 
-  async createTraining(teamId: string, input: NewTraining) {
+  async createTrainings(teamId: string, inputs: NewTraining[], seriesId: string | null = null) {
+    await this.requireCoach(teamId);
     const d = db();
-    const training = { id: `t-${d.nextId++}`, teamId, ...input };
-    d.trainings.push(training);
-    return clone(training);
+    const created = inputs.map((input) => ({ id: `t-${d.nextId++}`, teamId, seriesId, ...input }));
+    d.trainings.push(...created);
+    return clone(created);
   }
+
+  async deleteTraining(trainingId: string, opts?: { futureOfSeries?: boolean }) {
+    const d = db();
+    const t = d.trainings.find((x) => x.id === trainingId);
+    if (!t) throw new Error("Training nicht gefunden.");
+    await this.requireCoach(t.teamId);
+    const remove = d.trainings.filter(
+      (x) =>
+        x.id === trainingId ||
+        (opts?.futureOfSeries && t.seriesId && x.seriesId === t.seriesId && x.date >= t.date),
+    );
+    const ids = new Set(remove.map((x) => x.id));
+    d.trainings = d.trainings.filter((x) => !ids.has(x.id));
+    d.attendance = d.attendance.filter((a) => !ids.has(a.trainingId));
+    d.plans = d.plans.filter((p) => !ids.has(p.trainingId));
+    return ids.size;
+  }
+
+  // ------------------------------------------------------------------ Anmeldungen
 
   async listAttendance(trainingIds: string[]) {
     return clone(db().attendance.filter((a) => trainingIds.includes(a.trainingId)));
@@ -81,10 +277,11 @@ export class MockRepository implements Repository {
     const viewer = await this.getViewer();
     const training = d.trainings.find((t) => t.id === trainingId);
     if (!training || !viewer || viewer.teamId !== training.teamId) throw new Error("Training nicht gefunden.");
+    const team = d.teams.find((t) => t.id === training.teamId)!;
     // Gleiche Regeln wie die RLS-Policies in Supabase:
     if (viewer.kind === "player") {
       if (viewer.player.id !== playerId) throw new Error("Du kannst nur deine eigene Anmeldung ändern.");
-      if (!isRegistrationOpen(training, new Date(), d.team.timezone)) {
+      if (!isRegistrationOpen(training, new Date(), team.timezone)) {
         throw new Error("Der Anmeldeschluss ist vorbei.");
       }
     }
@@ -98,6 +295,8 @@ export class MockRepository implements Repository {
     }
   }
 
+  // ------------------------------------------------------------------ Übungen und Pläne
+
   async listExercises() {
     return clone(db().exercises);
   }
@@ -109,13 +308,14 @@ export class MockRepository implements Repository {
 
   async savePlan(plan: Omit<SavedPlan, "updatedAt">) {
     const d = db();
-    const viewer = await this.getViewer();
-    if (viewer?.kind !== "coach") throw new Error("Nur der Trainer kann Pläne speichern.");
+    const t = d.trainings.find((x) => x.id === plan.trainingId);
+    if (!t) throw new Error("Training nicht gefunden.");
+    await this.requireCoach(t.teamId);
     d.plans = d.plans.filter((p) => p.trainingId !== plan.trainingId);
     d.plans.push({ ...clone(plan), updatedAt: new Date().toISOString() });
   }
 }
 
 export function mockToday(): string {
-  return toZoned(new Date(), db().team.timezone).date;
+  return toZoned(new Date(), "Europe/Zurich").date;
 }

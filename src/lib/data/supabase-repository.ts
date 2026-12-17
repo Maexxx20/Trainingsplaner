@@ -2,12 +2,15 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { NewTraining, Repository } from "./repository";
+import type { NewTraining, PlayerPatch, Repository } from "./repository";
 import type {
   Attendance,
   AttendanceStatus,
+  Coach,
+  CurrentUser,
   Exercise,
   Player,
+  PlayerRole,
   SavedPlan,
   Team,
   Training,
@@ -56,6 +59,15 @@ const mapTraining = (r: any): Training => ({
   focus: r.focus,
   location: r.location,
   notes: r.notes,
+  seriesId: r.series_id ?? null,
+});
+
+const mapTeam = (r: any): Team => ({
+  id: r.id,
+  name: r.name,
+  clubName: r.club_name ?? "",
+  timezone: r.timezone,
+  inviteCode: r.invite_code,
 });
 
 const mapExercise = (r: any): Exercise => ({
@@ -75,8 +87,13 @@ const mapExercise = (r: any): Exercise => ({
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+const FRIENDLY: Record<string, string> = {
+  "42501": "Dafür fehlen dir die Rechte.",
+  P0002: "Diesen Code gibt es nicht.",
+};
+
+function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw new Error(FRIENDLY[res.error.code ?? ""] ?? res.error.message);
   return res.data;
 }
 
@@ -87,31 +104,52 @@ export class SupabaseRepository implements Repository {
     return createSupabaseServerClient();
   }
 
+  async getCurrentUser(): Promise<CurrentUser | null> {
+    const sb = await this.client();
+    const { data } = await sb.auth.getUser();
+    if (!data.user) return null;
+    return {
+      id: data.user.id,
+      email: data.user.email ?? null,
+      name: (data.user.user_metadata?.name as string | undefined) ?? null,
+    };
+  }
+
   async getViewer(): Promise<Viewer | null> {
     const sb = await this.client();
     const { data } = await sb.auth.getUser();
     const user = data.user;
     if (!user) return null;
 
-    const team = await sb.from("teams").select("id").eq("coach_id", user.id).limit(1).maybeSingle();
-    if (team.data) {
+    const coach = await sb
+      .from("team_coaches")
+      .select("team_id, display_name, teams(coach_id)")
+      .eq("user_id", user.id)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
+    if (coach.data) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const team = coach.data.teams as any;
       return {
         kind: "coach",
-        teamId: team.data.id,
+        teamId: coach.data.team_id,
         userId: user.id,
-        name: (user.user_metadata?.name as string | undefined) ?? user.email ?? "Trainer",
+        name: coach.data.display_name,
+        isOwner: team?.coach_id === user.id,
       };
     }
-    const player = await sb.from("players").select("*").eq("user_id", user.id).limit(1).maybeSingle();
+    const player = await sb
+      .from("players")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("active", true)
+      .order("created_at")
+      .limit(1)
+      .maybeSingle();
     if (player.data) {
       const p = mapPlayer(player.data);
-      return {
-        kind: "player",
-        teamId: p.teamId,
-        userId: user.id,
-        name: `${p.firstName} ${p.lastName}`,
-        player: p,
-      };
+      return { kind: "player", teamId: p.teamId, userId: user.id, name: `${p.firstName} ${p.lastName}`, player: p };
     }
     return null;
   }
@@ -119,7 +157,71 @@ export class SupabaseRepository implements Repository {
   async getTeam(teamId: string): Promise<Team | null> {
     const sb = await this.client();
     const r = check(await sb.from("teams").select("*").eq("id", teamId).maybeSingle());
-    return r ? { id: r.id, name: r.name, clubName: r.club_name ?? "", timezone: r.timezone } : null;
+    return r ? mapTeam(r) : null;
+  }
+
+  async createTeam(input: { name: string; clubName: string; coachName: string }): Promise<Team> {
+    const sb = await this.client();
+    const id = check(
+      await sb.rpc("create_team", { p_name: input.name, p_club_name: input.clubName, p_coach_name: input.coachName }),
+    ) as string;
+    const team = await this.getTeam(id);
+    if (!team) throw new Error("Team konnte nicht angelegt werden.");
+    return team;
+  }
+
+  async previewTeam(inviteCode: string) {
+    const sb = await this.client();
+    const rows = check(await sb.rpc("team_preview", { p_code: inviteCode })) as
+      | { team_id: string; name: string; club_name: string | null }[]
+      | null;
+    const r = rows?.[0];
+    return r ? { id: r.team_id, name: r.name, clubName: r.club_name ?? "" } : null;
+  }
+
+  async joinTeam(inviteCode: string, input: { firstName: string; lastName: string; role: PlayerRole }) {
+    const sb = await this.client();
+    check(
+      await sb.rpc("join_team", {
+        p_code: inviteCode,
+        p_first_name: input.firstName,
+        p_last_name: input.lastName,
+        p_role: input.role,
+      }),
+    );
+  }
+
+  async getCoachInviteCode(teamId: string) {
+    const sb = await this.client();
+    const r = check(await sb.from("team_secrets").select("coach_invite_code").eq("team_id", teamId).maybeSingle());
+    return r?.coach_invite_code ?? null;
+  }
+
+  async joinTeamAsCoach(coachCode: string, displayName: string) {
+    const sb = await this.client();
+    check(await sb.rpc("join_team_as_coach", { p_code: coachCode, p_display_name: displayName }));
+  }
+
+  async listCoaches(teamId: string): Promise<Coach[]> {
+    const sb = await this.client();
+    const [rows, team] = await Promise.all([
+      sb.from("team_coaches").select("*").eq("team_id", teamId).order("created_at"),
+      sb.from("teams").select("coach_id").eq("id", teamId).maybeSingle(),
+    ]);
+    return (check(rows) ?? []).map((r) => ({
+      teamId: r.team_id,
+      userId: r.user_id,
+      name: r.display_name,
+      isOwner: r.user_id === team.data?.coach_id,
+    }));
+  }
+
+  async removeCoach(teamId: string, userId: string) {
+    const sb = await this.client();
+    const res = check(
+      await sb.from("team_coaches").delete().eq("team_id", teamId).eq("user_id", userId).select("user_id"),
+    );
+    if (!res?.length) throw new Error("Nur wer das Team erstellt hat, kann andere Trainer entfernen.");
   }
 
   async listPlayers(teamId: string) {
@@ -130,10 +232,44 @@ export class SupabaseRepository implements Repository {
     return (rows ?? []).map(mapPlayer);
   }
 
-  async listTrainings(teamId: string, opts?: { from?: string }) {
+  async addPlayer(
+    teamId: string,
+    input: { firstName: string; lastName: string; role: PlayerRole; jerseyNumber: number | null },
+  ) {
+    const sb = await this.client();
+    check(
+      await sb.from("players").insert({
+        team_id: teamId,
+        first_name: input.firstName,
+        last_name: input.lastName,
+        role: input.role,
+        jersey_number: input.jerseyNumber,
+      }),
+    );
+  }
+
+  async updatePlayer(playerId: string, patch: PlayerPatch) {
+    const sb = await this.client();
+    const row: Record<string, unknown> = {};
+    if (patch.firstName !== undefined) row.first_name = patch.firstName;
+    if (patch.lastName !== undefined) row.last_name = patch.lastName;
+    if (patch.role !== undefined) row.role = patch.role;
+    if (patch.jerseyNumber !== undefined) row.jersey_number = patch.jerseyNumber;
+    const res = check(await sb.from("players").update(row).eq("id", playerId).select("id"));
+    if (!res?.length) throw new Error("Spieler nicht gefunden oder keine Berechtigung.");
+  }
+
+  async removePlayer(playerId: string) {
+    const sb = await this.client();
+    const res = check(await sb.from("players").update({ active: false }).eq("id", playerId).select("id"));
+    if (!res?.length) throw new Error("Spieler nicht gefunden oder keine Berechtigung.");
+  }
+
+  async listTrainings(teamId: string, opts?: { from?: string; to?: string }) {
     const sb = await this.client();
     let q = sb.from("trainings").select("*").eq("team_id", teamId);
     if (opts?.from) q = q.gte("training_date", opts.from);
+    if (opts?.to) q = q.lte("training_date", opts.to);
     const rows = check(await q.order("training_date").order("start_time"));
     return (rows ?? []).map(mapTraining);
   }
@@ -144,24 +280,39 @@ export class SupabaseRepository implements Repository {
     return r ? mapTraining(r) : null;
   }
 
-  async createTraining(teamId: string, input: NewTraining) {
+  async createTrainings(teamId: string, inputs: NewTraining[], seriesId: string | null = null) {
     const sb = await this.client();
-    const r = check(
+    const rows = check(
       await sb
         .from("trainings")
-        .insert({
-          team_id: teamId,
-          training_date: input.date,
-          start_time: input.startTime,
-          ice_time_minutes: input.iceTimeMinutes,
-          focus: input.focus,
-          location: input.location,
-          notes: input.notes,
-        })
-        .select("*")
-        .single(),
+        .insert(
+          inputs.map((input) => ({
+            team_id: teamId,
+            training_date: input.date,
+            start_time: input.startTime,
+            ice_time_minutes: input.iceTimeMinutes,
+            focus: input.focus,
+            location: input.location,
+            notes: input.notes,
+            series_id: seriesId,
+          })),
+        )
+        .select("*"),
     );
-    return mapTraining(r);
+    return (rows ?? []).map(mapTraining);
+  }
+
+  async deleteTraining(trainingId: string, opts?: { futureOfSeries?: boolean }) {
+    const sb = await this.client();
+    const t = await this.getTraining(trainingId);
+    if (!t) throw new Error("Training nicht gefunden.");
+    const q =
+      opts?.futureOfSeries && t.seriesId
+        ? sb.from("trainings").delete().eq("series_id", t.seriesId).gte("training_date", t.date)
+        : sb.from("trainings").delete().eq("id", trainingId);
+    const res = check(await q.select("id"));
+    if (!res?.length) throw new Error("Keine Berechtigung, dieses Training zu löschen.");
+    return res.length;
   }
 
   async listAttendance(trainingIds: string[]): Promise<Attendance[]> {

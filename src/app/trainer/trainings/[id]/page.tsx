@@ -11,6 +11,7 @@ import { AttendanceToggle } from "@/components/attendance-toggle";
 import { DeadlineBadge } from "@/components/training-info";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NotSignedIn } from "@/components/not-signed-in";
+import { DeleteTraining } from "@/components/delete-training";
 
 export const metadata = { title: "Training – Eistraining" };
 
@@ -53,6 +54,7 @@ async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-1 text-slate-600">
             {training.startTime} Uhr · {training.iceTimeMinutes} Min. Eiszeit
             {training.location ? ` · ${training.location}` : ""} · Fokus {FOCUS_LABELS[training.focus]}
+            {training.seriesId ? " · wöchentlich" : ""}
           </p>
         </div>
         <DeadlineBadge open={open} relative={formatRelative(registrationDeadline(training, tz), now)} />
@@ -114,6 +116,13 @@ async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
               </li>
             ))}
         </ul>
+      </details>
+
+      <details className="card p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-700">Training löschen</summary>
+        <div className="mt-3">
+          <DeleteTraining trainingId={training.id} inSeries={!!training.seriesId} />
+        </div>
       </details>
     </div>
   );

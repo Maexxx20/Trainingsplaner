@@ -1,9 +1,12 @@
 import type {
   Attendance,
   AttendanceStatus,
+  Coach,
+  CurrentUser,
   Exercise,
   Focus,
   Player,
+  PlayerRole,
   SavedPlan,
   Team,
   Training,
@@ -19,29 +22,57 @@ export interface NewTraining {
   notes: string | null;
 }
 
+export interface PlayerPatch {
+  firstName?: string;
+  lastName?: string;
+  role?: PlayerRole;
+  jerseyNumber?: number | null;
+}
+
 /**
  * Datenschicht der App. Es gibt zwei Implementierungen:
- *  - MockRepository (im Speicher, mit Seed-Daten) fuer lokale Entwicklung ohne Zugangsdaten
+ *  - MockRepository (im Speicher, mit Seed-Daten) für lokale Entwicklung ohne Zugangsdaten
  *  - SupabaseRepository (Postgres + Auth + RLS)
- * Umschaltbar ueber die Umgebungsvariable DATA_SOURCE.
+ * Umschaltbar über die Umgebungsvariable DATA_SOURCE.
  */
 export interface Repository {
   readonly source: "mock" | "supabase";
 
+  /** Angemeldete Person, auch wenn sie noch zu keinem Team gehört */
+  getCurrentUser(): Promise<CurrentUser | null>;
+  /** Angemeldete Person mit Rolle im Team (null = nicht angemeldet oder noch ohne Team) */
   getViewer(): Promise<Viewer | null>;
 
+  // Teams und Onboarding
   getTeam(teamId: string): Promise<Team | null>;
+  createTeam(input: { name: string; clubName: string; coachName: string }): Promise<Team>;
+  previewTeam(inviteCode: string): Promise<Pick<Team, "id" | "name" | "clubName"> | null>;
+  joinTeam(inviteCode: string, input: { firstName: string; lastName: string; role: PlayerRole }): Promise<void>;
+  getCoachInviteCode(teamId: string): Promise<string | null>;
+  joinTeamAsCoach(coachCode: string, displayName: string): Promise<void>;
+  listCoaches(teamId: string): Promise<Coach[]>;
+  removeCoach(teamId: string, userId: string): Promise<void>;
+
+  // Spieler
   listPlayers(teamId: string): Promise<Player[]>;
+  addPlayer(teamId: string, input: { firstName: string; lastName: string; role: PlayerRole; jerseyNumber: number | null }): Promise<void>;
+  updatePlayer(playerId: string, patch: PlayerPatch): Promise<void>;
+  /** Entfernt den Spieler aus dem Kader (inaktiv, Historie bleibt) */
+  removePlayer(playerId: string): Promise<void>;
 
-  listTrainings(teamId: string, opts?: { from?: string }): Promise<Training[]>;
+  // Trainings
+  listTrainings(teamId: string, opts?: { from?: string; to?: string }): Promise<Training[]>;
   getTraining(trainingId: string): Promise<Training | null>;
-  createTraining(teamId: string, input: NewTraining): Promise<Training>;
+  createTrainings(teamId: string, inputs: NewTraining[], seriesId?: string | null): Promise<Training[]>;
+  /** Löscht ein Training; mit futureOfSeries auch alle späteren Termine derselben Serie */
+  deleteTraining(trainingId: string, opts?: { futureOfSeries?: boolean }): Promise<number>;
 
+  // Anmeldungen
   listAttendance(trainingIds: string[]): Promise<Attendance[]>;
   setAttendance(trainingId: string, playerId: string, status: AttendanceStatus): Promise<void>;
 
+  // Übungen und Pläne
   listExercises(): Promise<Exercise[]>;
-
   getPlan(trainingId: string): Promise<SavedPlan | null>;
   savePlan(plan: Omit<SavedPlan, "updatedAt">): Promise<void>;
 }

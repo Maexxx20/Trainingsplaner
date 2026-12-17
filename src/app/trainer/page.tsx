@@ -44,7 +44,7 @@ async function TrainerOverview() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-ice-700">{team?.clubName} · {team?.name}</p>
+          <p className="text-sm font-medium text-ice-700">{[team?.clubName, team?.name].filter(Boolean).join(" · ")}</p>
           <h1 className="text-2xl font-bold tracking-tight">Trainings</h1>
           <p className="mt-1 text-slate-600">{players.length} Spieler im Kader. Wähle ein Training für Teilnehmer und Plan.</p>
         </div>

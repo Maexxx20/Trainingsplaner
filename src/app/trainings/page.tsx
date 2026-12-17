@@ -43,7 +43,7 @@ async function PlayerTrainings() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-medium text-ice-700">{team?.clubName} · {team?.name}</p>
+        <p className="text-sm font-medium text-ice-700">{[team?.clubName, team?.name].filter(Boolean).join(" · ")}</p>
         <h1 className="text-2xl font-bold tracking-tight">Hallo {me.firstName}</h1>
         <p className="mt-1 text-slate-600">
           {openCount > 0

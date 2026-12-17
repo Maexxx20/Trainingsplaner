@@ -1,11 +1,18 @@
 import { EXERCISES } from "../../../data/exercises";
 import { addDays, toZoned } from "../time";
-import type { Attendance, Exercise, Player, SavedPlan, Team, Training } from "../types";
+import type { Attendance, Coach, CurrentUser, Exercise, Player, SavedPlan, Team, Training } from "../types";
+
+export interface MockPlayer extends Player {
+  userId: string | null;
+  active: boolean;
+}
 
 export interface MockDb {
-  team: Team;
-  coach: { userId: string; name: string };
-  players: Player[];
+  teams: Team[];
+  coachCodes: Record<string, string>;
+  coaches: Coach[];
+  users: CurrentUser[];
+  players: MockPlayer[];
   trainings: Training[];
   attendance: Attendance[];
   exercises: Exercise[];
@@ -14,6 +21,8 @@ export interface MockDb {
 }
 
 export const MOCK_TEAM_ID = "team-demo";
+export const MOCK_COACH_USER = "u-coach";
+export const MOCK_COACH2_USER = "u-coach2";
 
 const ROSTER: Array<[string, string, "skater" | "goalie", number]> = [
   ["Luca", "Brunner", "goalie", 1],
@@ -57,11 +66,14 @@ export function createMockDb(now: Date = new Date()): MockDb {
     name: "Senioren 1",
     clubName: "EHC Demo",
     timezone: "Europe/Zurich",
+    inviteCode: "EHC4DM",
   };
 
-  const players: Player[] = ROSTER.map(([firstName, lastName, role, jersey], i) => ({
+  const players: MockPlayer[] = ROSTER.map(([firstName, lastName, role, jersey], i) => ({
     id: `p-${i + 1}`,
     teamId: team.id,
+    userId: `u-p-${i + 1}`,
+    active: true,
     firstName,
     lastName,
     role,
@@ -83,6 +95,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
       focus: "passing",
       location: "Eishalle Nord",
       notes: null,
+      seriesId: null,
     },
     {
       id: "t-2",
@@ -93,6 +106,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
       focus: "shooting",
       location: "Eishalle Nord",
       notes: null,
+      seriesId: null,
     },
     {
       id: "t-3",
@@ -103,6 +117,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
       focus: "buildup",
       location: "Eishalle Nord",
       notes: null,
+      seriesId: null,
     },
     {
       id: "t-4",
@@ -113,6 +128,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
       focus: "special_teams",
       location: "Kunsteisbahn Süd",
       notes: null,
+      seriesId: null,
     },
     {
       id: "t-5",
@@ -123,6 +139,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
       focus: "mixed",
       location: "Eishalle Nord",
       notes: null,
+      seriesId: null,
     },
   ];
 
@@ -159,9 +176,20 @@ export function createMockDb(now: Date = new Date()): MockDb {
     else attendance.push({ trainingId: t.id, playerId: goalie.id, status: "yes", updatedAt: now.toISOString() });
   }
 
+  const users: CurrentUser[] = [
+    { id: MOCK_COACH_USER, email: "trainer@demo.local", name: "Trainer Demo" },
+    { id: MOCK_COACH2_USER, email: "assistent@demo.local", name: "Assistenztrainerin Demo" },
+    ...players.map((p) => ({ id: p.userId!, email: null, name: `${p.firstName} ${p.lastName}` })),
+  ];
+
   return {
-    team,
-    coach: { userId: "coach-demo", name: "Trainer Demo" },
+    teams: [team],
+    coachCodes: { [team.id]: "TRAINER7XK2QP" },
+    coaches: [
+      { teamId: team.id, userId: MOCK_COACH_USER, name: "Trainer Demo", isOwner: true },
+      { teamId: team.id, userId: MOCK_COACH2_USER, name: "Assistenztrainerin Demo", isOwner: false },
+    ],
+    users,
     players,
     trainings,
     attendance,

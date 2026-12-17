@@ -12,6 +12,7 @@ const t: Training = {
   focus: "mixed",
   location: null,
   notes: null,
+  seriesId: null,
 };
 const p = (id: string, role: "skater" | "goalie", lastName = id): Player => ({
   id,
