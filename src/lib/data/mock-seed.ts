@@ -6,6 +6,8 @@ import type { Attendance, Coach, CurrentUser, Exercise, Player, PlanTemplate, Sa
 export interface MockPlayer extends Player {
   userId: string | null;
   active: boolean;
+  /** E-Mail-Erinnerungen (Standard: an) */
+  remindersEnabled?: boolean;
 }
 
 export interface MockDb {
@@ -24,6 +26,12 @@ export interface MockDb {
   /** Abos pro Konto (userId → Abo) */
   subscriptions: Record<string, Subscription>;
   nextId: number;
+}
+
+/** Erfundene Adresse für Demo-Spieler (Erinnerungs-Vorschau); .local wird nie zugestellt */
+function demoEmail(first: string, last: string): string {
+  const ascii = (v: string) => v.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+  return `${ascii(first)}.${ascii(last)}@demo.local`;
 }
 
 export const MOCK_TEAM_ID = "team-demo";
@@ -212,7 +220,7 @@ export function createMockDb(now: Date = new Date()): MockDb {
   const users: CurrentUser[] = [
     { id: MOCK_COACH_USER, email: "trainer@demo.local", name: "Trainer Demo" },
     { id: MOCK_COACH2_USER, email: "assistent@demo.local", name: "Assistenztrainerin Demo" },
-    ...players.map((p) => ({ id: p.userId!, email: null, name: `${p.firstName} ${p.lastName}` })),
+    ...players.map((p) => ({ id: p.userId!, email: demoEmail(p.firstName, p.lastName), name: `${p.firstName} ${p.lastName}` })),
   ];
 
   return {

@@ -77,6 +77,29 @@ export const ENV_VARS: EnvVarInfo[] = [
     required: () => false,
     public: false,
   },
+  {
+    name: "CRON_SECRET",
+    purpose: "Optional: schützt den täglichen Erinnerungs-Job (/api/cron/erinnerungen). Ohne ist der Job aus.",
+    where: "Selbst erfinden: lange Zufallszeichenkette, z. B. mit «openssl rand -hex 32». Vercel schickt sie beim Cron automatisch mit.",
+    required: () => false,
+    validate: (v) => (v.length >= 16 ? null : "Mindestens 16 Zeichen."),
+    public: false,
+  },
+  {
+    name: "SUPABASE_SERVICE_ROLE_KEY",
+    purpose: "Optional: nur für den Erinnerungs-Job, der teamübergreifend liest. Geheim, nur auf dem Server.",
+    where: "Supabase → Project Settings → API Keys → service_role (bzw. Secret key)",
+    required: () => false,
+    validate: (v) => (v.length >= 20 ? null : "Sieht zu kurz aus."),
+    public: false,
+  },
+  {
+    name: "EMAIL_PROVIDER",
+    purpose: "Optional: Versanddienst für E-Mails. Heute nur «console» (nichts wird verschickt, Standard).",
+    where: "Später, wenn ein Versanddienst eingebaut ist (siehe NEXT_STEPS.md). Bis dahin leer lassen.",
+    required: () => false,
+    public: false,
+  },
 ];
 
 export interface EnvCheck {

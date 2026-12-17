@@ -252,3 +252,13 @@ Der regelbasierte Generator ist `ruleBasedGenerator`, registriert in `generators
 - **Rate-Limits:** KI-Vorschlag 10 pro 10 Minuten und Konto, Teamcode-Beitritt 20 pro 10 Minuten und IP, Magic Link 5 pro 10 Minuten und IP (`src/lib/rate-limit.ts`, im Speicher). Weil Vercel mehrere Instanzen haben kann, zählt die Datenbank zusätzlich (`rate_limit_check`): Beitritt per Code 20 pro 10 Minuten und Konto, Teamvorschau anonym 300 bzw. angemeldet 30 pro 10 Minuten. Unbekannte Codes liefern `null` statt Fehler, damit Fehlversuche mitgezählt werden (ein Fehler würde die Zählung zurückrollen).
 - **Keine Geheimnisse im Client:** `npm run check:secrets` durchsucht nach dem Build `.next/static` nach API-Schlüsseln (Anthropic, Supabase Secret/service_role, Stripe) und nach den Werten aller gesetzten Server-Variablen. Läuft in der CI nach jedem Build. Server-Schlüssel werden nur in Server-Dateien gelesen, kein `NEXT_PUBLIC_` für Geheimnisse.
 - Der Kopfbereich hat neu den Link «Konto», die Fusszeile «Preise · Datenschutz · Impressum».
+
+## Extra 1 – E-Mail-Erinnerung (vorbereitet, ohne Versand)
+
+- **Wer, wann:** Täglicher Job `/api/cron/erinnerungen` (Vercel Cron in `vercel.json`, 16:00 UTC = 17 Uhr Winterzeit / 18 Uhr Sommerzeit) für alle Trainings von morgen. Empfänger: aktive Spieler mit bekannter E-Mail (Konto oder CSV-Kontakt), Erinnerungen eingeschaltet, noch keine An- oder Abmeldung, Anmeldung noch offen. Pro Training und Adresse höchstens eine Mail.
+- **Kein echter Versand:** `src/lib/email/sender.ts` mit Interface `EmailSender`. Heute gibt es nur `console` (eine Logzeile, Adresse maskiert) und `outbox` (Tests). Ein echter Dienst ist eine neue Klasse plus `EMAIL_PROVIDER`, siehe NEXT_STEPS.md.
+- **Schutz:** Ohne `CRON_SECRET` ist der Job aus (503). Mit falschem Geheimnis 401 (zeitkonstanter Vergleich). `?probe=1` zählt nur.
+- **Teamübergreifendes Lesen** braucht im Supabase-Modus `SUPABASE_SERVICE_ROLE_KEY`; die Datenbankfunktion `reminder_jobs` ist nur für `service_role` ausführbar, nicht für Browser-Clients (pgTAP-getestet).
+- **Abmelden:** Spieler schalten Erinnerungen unter «Konto» aus (`players.reminders_enabled`). Jede Mail enthält den Hinweis und einen `List-Unsubscribe`-Kopf auf `/konto`.
+- **Trainer-Vorschau:** Auf der Trainingsseite (bei offener Anmeldung und fehlenden Antworten) zeigt «E-Mail-Erinnerung (Vorschau)» den genauen Text.
+- Demo-Spieler haben erfundene Adressen `vorname.nachname@demo.local` (werden nie zugestellt).

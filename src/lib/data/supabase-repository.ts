@@ -285,6 +285,17 @@ export class SupabaseRepository implements Repository {
     };
   }
 
+  async getMyReminderSetting(): Promise<boolean | null> {
+    const sb = await this.client();
+    const value = check(await sb.rpc("my_reminder_setting"));
+    return typeof value === "boolean" ? value : null;
+  }
+
+  async setMyReminders(enabled: boolean) {
+    const sb = await this.client();
+    check(await sb.rpc("set_my_reminders", { p_enabled: enabled }));
+  }
+
   async getTeamSubscription(teamId: string): Promise<Subscription | null> {
     const sb = await this.client();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

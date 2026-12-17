@@ -8,6 +8,7 @@ import { createMockDb, MOCK_COACH_USER, type MockDb, type MockPlayer } from "./m
 import type { AttendanceStatus, CalendarFeed, Exercise, SharedPlan, PlanTemplate, Player, PlayerRole, SavedPlan, Team, Viewer } from "../types";
 import { addDays, isRegistrationOpen, toZoned } from "../time";
 import { normalizeCode, randomCode } from "../codes";
+import type { ReminderJob } from "../reminders";
 
 export const VIEWER_COOKIE = "demo_viewer";
 /** Cookie-Wert für "neue Person ohne Team" (Onboarding testen) */
@@ -21,6 +22,22 @@ const g = globalThis as unknown as { __hockeyMockDb?: MockDb };
 function globalDb(): MockDb {
   if (!g.__hockeyMockDb) g.__hockeyMockDb = createMockDb();
   return g.__hockeyMockDb;
+}
+
+/** Erinnerungs-Empfänger aus dem globalen Mock-Speicher (gleiche Regeln wie reminder_jobs in SQL) */
+export function mockReminderJobs(day: string, d: MockDb = globalDb()): ReminderJob[] {
+  const jobs: ReminderJob[] = [];
+  for (const t of d.trainings.filter((x) => x.date === day).sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+    const team = d.teams.find((x) => x.id === t.teamId);
+    if (!team) continue;
+    for (const p of d.players.filter((x) => x.teamId === t.teamId && x.active && x.remindersEnabled !== false)) {
+      if (d.attendance.some((a) => a.trainingId === t.id && a.playerId === p.id)) continue;
+      const email = (d.users.find((u) => u.id === p.userId)?.email ?? d.contacts[p.id] ?? null)?.toLowerCase();
+      if (!email) continue;
+      jobs.push({ trainingId: t.id, teamName: team.name, date: t.date, startTime: t.startTime, location: t.location, focus: t.focus, playerId: p.id, firstName: p.firstName, email });
+    }
+  }
+  return jobs;
 }
 
 export function resetMockDb() {
@@ -324,6 +341,17 @@ export class MockRepository implements Repository {
       as_player: asPlayer,
       as_coach: asCoach,
     };
+  }
+
+  async getMyReminderSetting(): Promise<boolean | null> {
+    const userId = await this.userId();
+    const mine = this.db().players.filter((p) => p.userId === userId);
+    return mine.length ? mine.every((p) => p.remindersEnabled !== false) : null;
+  }
+
+  async setMyReminders(enabled: boolean) {
+    const userId = await this.userId();
+    for (const p of this.db().players) if (p.userId === userId) p.remindersEnabled = enabled;
   }
 
   async deleteMyAccount() {

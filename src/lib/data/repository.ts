@@ -94,6 +94,9 @@ export interface Repository {
   exportMyData(): Promise<unknown>;
   /** Löscht das eigene Konto mit allen eigenen Daten; eigene Teams gehen an Co-Trainer über oder werden gelöscht */
   deleteMyAccount(): Promise<{ deletedTeams: number; transferredTeams: number; deletedPlayerEntries: number }>;
+  /** E-Mail-Erinnerungen: eigene Einstellung (null = kein Spielereintrag) */
+  getMyReminderSetting(): Promise<boolean | null>;
+  setMyReminders(enabled: boolean): Promise<void>;
 
   // Abo (Phase 5): Stand des Team-Besitzers, null = kein Eintrag (Standardstufe)
   getTeamSubscription(teamId: string): Promise<Subscription | null>;

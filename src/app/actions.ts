@@ -513,3 +513,11 @@ export async function signOutAction() {
   invalidate();
   redirect("/login");
 }
+
+/** E-Mail-Erinnerungen ein- oder ausschalten (Extra 1) */
+export async function setRemindersAction(formData: FormData): Promise<void> {
+  const repo = await getRepository();
+  if (!(await repo.getCurrentUser())) return;
+  await repo.setMyReminders(String(formData.get("enabled")) === "true");
+  invalidate();
+}

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getRepository } from "@/lib/data";
 import { DeleteAccountForm } from "@/components/delete-account-form";
+import { setRemindersAction } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Mein Konto – Eistraining", robots: { index: false } };
 
@@ -29,6 +30,7 @@ async function Account() {
     );
   }
   const viewer = await repo.getViewer();
+  const reminders = await repo.getMyReminderSetting();
   const ownsTeam = viewer?.kind === "coach" && viewer.isOwner;
 
   return (
@@ -40,6 +42,21 @@ async function Account() {
           {viewer && <> · {viewer.kind === "coach" ? "Trainer" : "Spieler"} bei «{viewer.name}»</>}
         </p>
       </div>
+
+      {reminders !== null && (
+        <section className="card space-y-3 p-5" aria-labelledby="erinnerungen">
+          <h2 id="erinnerungen" className="font-semibold">E-Mail-Erinnerungen</h2>
+          <p className="text-sm text-slate-600">
+            {reminders
+              ? "An: Hast du dich am Vortag eines Trainings noch nicht an- oder abgemeldet, erhältst du eine kurze Erinnerung."
+              : "Aus: Du erhältst keine Erinnerungen per E-Mail."}
+          </p>
+          <form action={setRemindersAction}>
+            <input type="hidden" name="enabled" value={reminders ? "false" : "true"} />
+            <button className="btn-secondary">{reminders ? "Erinnerungen ausschalten" : "Erinnerungen einschalten"}</button>
+          </form>
+        </section>
+      )}
 
       <section className="card space-y-3 p-5" aria-labelledby="export">
         <h2 id="export" className="font-semibold">Meine Daten herunterladen</h2>

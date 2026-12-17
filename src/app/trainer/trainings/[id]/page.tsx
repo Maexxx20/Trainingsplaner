@@ -12,6 +12,8 @@ import { DeadlineBadge } from "@/components/training-info";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NotSignedIn } from "@/components/not-signed-in";
 import { DeleteTraining } from "@/components/delete-training";
+import { buildReminderEmail } from "@/lib/reminders";
+import { requestSiteUrl } from "@/lib/site-url";
 
 export const metadata = { title: "Training – Eistraining" };
 
@@ -118,6 +120,16 @@ async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
         </ul>
       </details>
 
+      {open && s.pending.length > 0 && team && (
+        <ReminderPreview
+          pending={s.pending.length}
+          email={buildReminderEmail(
+            { teamName: team.name, date: training.date, startTime: training.startTime, location: training.location, focus: training.focus, firstName: s.pending[0].firstName },
+            await requestSiteUrl(),
+          )}
+        />
+      )}
+
       <details className="card p-4">
         <summary className="cursor-pointer text-sm font-semibold text-slate-700">Training löschen</summary>
         <div className="mt-3">
@@ -125,6 +137,23 @@ async function TrainingDetail({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </details>
     </div>
+  );
+}
+
+function ReminderPreview({ pending, email }: { pending: number; email: { subject: string; text: string } }) {
+  return (
+    <details className="card p-4">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-700">E-Mail-Erinnerung (Vorschau)</summary>
+      <p className="mt-2 text-sm text-slate-600">
+        Am Vortag gegen 17 Uhr erhalten Spieler, die noch nicht geantwortet haben, diese Erinnerung ({pending}{" "}
+        {pending === 1 ? "Person" : "Personen"} ohne Antwort, sofern eine E-Mail-Adresse bekannt ist). Der Versand ist
+        vorbereitet, aber noch nicht eingeschaltet.
+      </p>
+      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+        <p className="font-semibold">Betreff: {email.subject}</p>
+        <pre className="mt-2 whitespace-pre-wrap font-sans text-slate-700">{email.text}</pre>
+      </div>
+    </details>
   );
 }
 

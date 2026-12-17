@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { actAs, expectNoHorizontalOverflow, newcomerId } from "./helpers";
+import { actAs, expectNoHorizontalOverflow, inDays, newcomerId } from "./helpers";
 
 test("Spieler lädt seine Daten herunter und löscht sein Konto (in der Demo)", async ({ page }) => {
   await page.goto("/demo?als=spieler");
@@ -56,4 +56,24 @@ test("Datenschutz und Impressum sind als Vorlage markiert", async ({ page }) => 
   await page.goto("/");
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Datenschutz" })).toBeVisible();
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Impressum" })).toBeVisible();
+});
+
+test("E-Mail-Erinnerung: Trainer sieht Vorschau, Spieler kann sie ausschalten", async ({ page }) => {
+  const marker = `Erinnerung-${Date.now().toString(36)}`;
+  await page.goto("/demo");
+  await page.getByRole("button", { name: "+ Training erfassen" }).click();
+  await page.getByLabel("Datum").fill(inDays(3));
+  await page.getByLabel("Ort (optional)").fill(marker);
+  await page.getByRole("button", { name: "Training speichern" }).click();
+  await page.getByRole("main").getByText(marker).first().click();
+  await page.getByText("E-Mail-Erinnerung (Vorschau)").click();
+  await expect(page.getByText(/Betreff: Training morgen/)).toBeVisible();
+  await expect(page.getByText(/Keine Erinnerungen mehr\?/)).toBeVisible();
+
+  await page.goto("/demo?als=spieler");
+  await page.goto("/konto");
+  await page.getByRole("button", { name: "Erinnerungen ausschalten" }).click();
+  await expect(page.getByText("Aus: Du erhältst keine Erinnerungen per E-Mail.")).toBeVisible();
+  await page.getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect(page.getByRole("button", { name: "Erinnerungen ausschalten" })).toBeVisible();
 });
